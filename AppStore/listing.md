@@ -14,7 +14,7 @@ If taken: `Klar: Car Remote` (16)
 Primary: **Utilities**. Secondary: **Travel** (optional).
 
 ## Price
-Free. No in-app purchases.
+$4.99 one-time (Apple sets the matching price in each country). No in-app purchases, no subscription.
 
 ## Age rating
 4+ (answer "None" to every content question).
