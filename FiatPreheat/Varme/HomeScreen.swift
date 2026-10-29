@@ -1,4 +1,5 @@
 import SwiftUI
+import WeatherKit
 
 struct HomeScreen: View {
     @Environment(CarModel.self) private var model
@@ -16,9 +17,9 @@ struct HomeScreen: View {
     private static let gaugeHeight: CGFloat = 200
     private static let heroHeight: CGFloat = 196
 
-    /// Everything but the gauge: the header, the facts row, Climate, the action row, the slider,
-    /// the gaps and a little air above the home indicator.
-    private static let aroundGauge: CGFloat = heroHeight + 20 + 60 + 78 + 60 + V.cardGap * 6 + 8
+    /// Everything but the gauge: the header, the facts row and the weather credit, Climate, the
+    /// action row, the slider, the gaps and a little air above the home indicator.
+    private static let aroundGauge: CGFloat = heroHeight + 20 + 16 + 60 + 78 + 60 + V.cardGap * 6 + 8
 
     /// The gauge grows into the room the screen has, up to 45 % larger; smaller iPhones get it
     /// a little smaller than natural rather than pushing the slider off the screen.
@@ -40,7 +41,11 @@ struct HomeScreen: View {
                     Spacer(minLength: 0)
                     // No picture of the car: the gauge is the hero, with the facts under it.
                     gauges.scaleEffect(scale).frame(height: Self.gaugeHeight * scale)
-                    factsRow.padding(.top, 4)
+                    VStack(spacing: 2) {
+                        factsRow
+                        weatherCredit
+                    }
+                    .padding(.top, 4)
                     Spacer(minLength: 0)
                     HStack(spacing: 10) {
                         if offers(.preconditionOn) { preheatButton }
@@ -260,6 +265,38 @@ struct HomeScreen: View {
         .frame(height: 20)
         .padding(.horizontal, V.gutter)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Apple asks for its mark and a link to its legal page wherever its weather shows: Apple's
+    /// own mark once the service has sent it, the logo and the word until then.
+    @ViewBuilder private var weatherCredit: some View {
+        if model.showsAppleWeather {
+            Link(destination: model.weatherLegalURL) {
+                HStack(spacing: 6) {
+                    if let mark = model.weatherAttribution?.combinedMarkDarkURL {
+                        AsyncImage(url: mark) { image in
+                            image.resizable().scaledToFit()
+                        } placeholder: { appleWeatherText }
+                        .frame(height: 9)
+                    } else {
+                        appleWeatherText
+                    }
+                    Text("Legal").font(V.sora(10)).underline()
+                }
+                // Quiet, so it credits the number without competing with it.
+                .foregroundStyle(V.textFaint)
+                .opacity(0.5)
+                .frame(height: 16)
+            }
+            .accessibilityLabel("Apple Weather, legal attribution")
+        }
+    }
+
+    private var appleWeatherText: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "apple.logo").font(.system(size: 9))
+            Text("Weather").font(V.sora(10))
+        }
     }
 
     /// "4°" in the phone's own unit (°F in the US).

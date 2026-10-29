@@ -445,16 +445,27 @@ final class CarModel {
     /// Outside at the car from Apple Weather, for cars that don't report it themselves.
     private(set) var weatherTemperature: Double?
     private var weatherFetchedAt: Date?
-    /// Apple's mark and legal link, shown in Settings whenever Apple Weather supplied the number.
+    /// Apple's mark and legal link, shown under the temperature whenever Apple Weather supplied it.
     private(set) var weatherAttribution: WeatherAttribution?
 
     /// Outside the car in °C: the car's own reading, else Apple Weather at its last position.
     var outsideTemperature: Double? { status?.outsideTemperature ?? weatherTemperature }
 
+    /// The home screen's temperature is Apple Weather's, so its mark and legal link must show.
+    var showsAppleWeather: Bool {
+        status?.cabinTemperature == nil && status?.outsideTemperature == nil && weatherTemperature != nil
+    }
+
+    /// Apple's legal attribution page; the fixed address until the service has sent its own.
+    var weatherLegalURL: URL {
+        weatherAttribution?.legalPageURL ?? URL(string: "https://weatherkit.apple.com/legal-attribution.html")!
+    }
+
     /// Looks up the weather where the car is parked, at most every 15 minutes.
     func loadWeather() async {
         if Demo.isActive {
             weatherTemperature = UserDefaults.standard.string(forKey: "demoOutside").flatMap(Double.init) ?? 3
+            if weatherAttribution == nil { weatherAttribution = try? await WeatherService.shared.attribution }
             return
         }
         guard status?.outsideTemperature == nil, let location,

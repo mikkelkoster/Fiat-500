@@ -21,3 +21,6 @@ the car brand's own servers to sign in. Location is used on the device to show t
 to the car and is not sent anywhere.
 
 Klar is an independent app and is not affiliated with any car maker; Settings says so.
+
+## Weather (Apple Weather / WeatherKit)
+When the car doesn't report its own temperature, the home screen shows the outside temperature at the car's parked position from Apple Weather ("3° outside", under the battery gauge). The Apple Weather mark ( Weather) and a "Legal" link to Apple's legal attribution page sit directly under it, and again at the bottom of Settings. With the sample car the temperature and attribution show the same way.
