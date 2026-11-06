@@ -481,6 +481,28 @@ final class CarModel {
         }
     }
 
+    // MARK: The car's own timers
+
+    /// The car's timer slots as its status reports them, and how to change them.
+    func carTimerSlots() async throws -> (service: ScheduleService?, slots: [[String: Any]], services: [String]) {
+        guard hasAccount, !Demo.isActive, let vin = selectedVIN else { throw UconnectError.missingAccount }
+        await client.setAccount(account)
+        let raw = try await client.rawStatus(vin: vin)
+        let evInfo = (raw["status"] as? [String: Any])?["evInfo"] as? [String: Any]
+        let services = vehicle?.services ?? []
+        let service = ScheduleService.of(services: services, evInfo: evInfo)
+        let slots = service.flatMap { evInfo?[$0.field] as? [[String: Any]] } ?? []
+        return (service, slots, services)
+    }
+
+    /// Writes all of the car's timer slots and waits for the car to confirm.
+    func writeCarTimerSlots(_ slots: [[String: Any]], service: ScheduleService) async throws -> OperationResult {
+        guard hasAccount, !Demo.isActive, let vin = selectedVIN else { throw UconnectError.missingAccount }
+        await client.setAccount(account)
+        let id = try await client.setCarSchedules(vin: vin, service: service, schedules: slots)
+        return await client.waitForResult(vin: vin, correlationId: id)
+    }
+
     /// Everything Fiat says about the car, for the owner to copy and share when something's missing.
     func carReport() async -> String? {
         guard hasAccount, !Demo.isActive, let vin = selectedVIN else { return nil }

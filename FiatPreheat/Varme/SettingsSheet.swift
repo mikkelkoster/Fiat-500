@@ -7,6 +7,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmSignOut = false
     @State private var showTrips = false
+    @State private var showTimerLab = false
     @State private var reportState: String?
     @State private var alerts: [CarAlerts.Kind: Bool] = Dictionary(uniqueKeysWithValues: CarAlerts.Kind.allCases.map { ($0, CarAlerts.isOn($0)) })
 
@@ -115,6 +116,12 @@ struct SettingsSheet: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if CarTimerLab.isAvailable, !Demo.isActive {
+                        Button { showTimerLab = true } label: {
+                            Text("Test car timers").font(V.label).foregroundStyle(V.text).frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("Klar is an independent app, not affiliated with Stellantis or its brands.")
                         .font(V.label).foregroundStyle(V.textFaint).multilineTextAlignment(.center)
                     if let attribution = model.weatherAttribution, model.status?.outsideTemperature == nil {
@@ -136,6 +143,7 @@ struct SettingsSheet: View {
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
         .sheet(isPresented: $showTrips) { TripsSheet() }
+        .sheet(isPresented: $showTimerLab) { CarTimerLab() }
         .confirmationDialog(Demo.isSample ? "Leave the sample car?" : "Sign out of \(model.account?.brand.name ?? "the account")?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button(Demo.isSample ? "Leave" : "Sign out", role: .destructive) { Task { await model.signOut() }; dismiss() }
         }
@@ -192,3 +200,135 @@ struct SettingsSheet: View {
     }
 }
 
+
+/// TestFlight only: writes a test timer into the car's last slot, so we can learn which kind of
+/// timer a car accepts and whether it starts the climate on its own. Everything sent and
+/// answered goes into a log to copy.
+private struct CarTimerLab: View {
+    @Environment(CarModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var service: ScheduleService?
+    @State private var services: [String] = []
+    @State private var slots: [[String: Any]] = []
+    /// The last slot as it was when the screen first read it, to put back.
+    @State private var original: [String: Any]?
+    @State private var log = ""
+    @State private var busy = false
+
+    /// TestFlight and debug builds, never the App Store.
+    static var isAvailable: Bool {
+        #if DEBUG
+        true
+        #else
+        Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VSheetHeader(eyebrow: "Test", title: "Car timers") { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Writes a test timer into the car's last slot, 5 minutes from now, for today only. Watch whether the car starts the climate then, and copy the log back to Claude.")
+                        .font(V.label).foregroundStyle(V.textMuted)
+                    Text(service.map { "Service \($0.command) · \($0.version) · \($0.field)" } ?? "No timer service found")
+                        .font(V.label).foregroundStyle(V.text)
+                    ForEach(slots.indices, id: \.self) { i in
+                        Text("Slot \(i + 1): \(Self.describe(slots[i]))").font(.system(size: 12, design: .monospaced)).foregroundStyle(V.text)
+                    }
+                    VButton(title: "Climate timer in 5 min", prominent: true, loading: busy) { Task { await write(type: "CLIMATE") } }
+                        .disabled(busy || service == nil || slots.isEmpty)
+                    VButton(title: "Charge + cabin timer in 5 min", prominent: false) { Task { await write(type: "CHARGE") } }
+                        .disabled(busy || service == nil || slots.isEmpty)
+                    VButton(title: "Put the slot back", prominent: false) { Task { await restore() } }
+                        .disabled(busy || original == nil)
+                    HStack {
+                        Button("Reload") { Task { await load() } }
+                        Spacer()
+                        Button("Copy log") { UIPasteboard.general.string = log; Haptics.notify(.success) }
+                    }
+                    .font(V.label).foregroundStyle(V.text).disabled(busy)
+                    Text(log.isEmpty ? "Log is empty." : log)
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(V.textMuted).textSelection(.enabled)
+                }
+                .padding(V.gutter)
+            }
+        }
+        .background(V.surface.ignoresSafeArea())
+        .varmeSheet([.large])
+        .task { await load() }
+    }
+
+    private func load() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let read = try await model.carTimerSlots()
+            service = read.service
+            services = read.services
+            slots = read.slots
+            if original == nil { original = read.slots.last }
+            note("Read \(read.slots.count) slots via \(read.service?.command ?? "none"). Schedule-ish services: \(read.services.filter { $0.contains("CP") || $0.contains("CHRG") || $0.contains("SCHED") || $0.contains("PRECOND") || $0.contains("COMFORT") })")
+            for (i, slot) in read.slots.enumerated() { note("slot \(i + 1) " + Self.json(slot)) }
+        } catch {
+            note("Read failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// The last slot as a timer that runs once, today, from 5 minutes from now for 15 minutes.
+    private func write(type: String) async {
+        guard let service, var slot = slots.last else { return }
+        let start = Calendar.current.date(byAdding: .minute, value: 5, to: Date()) ?? Date()
+        let end = start.addingTimeInterval(15 * 60)
+        let today = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][Calendar.current.component(.weekday, from: start) - 1]
+        slot["scheduleType"] = type
+        slot["startTime"] = Self.clock(start)
+        slot["endTime"] = Self.clock(end)
+        slot["enableScheduleType"] = true
+        slot["repeatSchedule"] = false
+        slot["cabinPriority"] = true
+        slot["chargeToFull"] = false
+        slot["scheduledDays"] = Dictionary(uniqueKeysWithValues: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map { ($0, $0 == today) })
+        await send(slot, label: "\(type) \(Self.clock(start))–\(Self.clock(end)) \(today)", service: service)
+    }
+
+    private func restore() async {
+        guard let service, let original else { return }
+        await send(original, label: "put back", service: service)
+    }
+
+    private func send(_ slot: [String: Any], label: String, service: ScheduleService) async {
+        busy = true
+        var all = slots
+        all[all.count - 1] = slot
+        note("Writing \(label): " + Self.json(slot))
+        do {
+            let result = try await model.writeCarTimerSlots(all, service: service)
+            note("Car answered: \(result)")
+        } catch {
+            note("Write failed: \(error.localizedDescription)")
+        }
+        busy = false
+        try? await Task.sleep(for: .seconds(5))
+        await load()
+    }
+
+    private func note(_ line: String) {
+        log += "[\(Date().formatted(date: .omitted, time: .standard))] \(line)\n"
+    }
+
+    private static func clock(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    private static func describe(_ slot: [String: Any]) -> String {
+        let days = (slot["scheduledDays"] as? [String: Any] ?? [:]).filter { ($0.value as? Bool) == true }.keys.map { String($0.prefix(3)) }.sorted()
+        return "\(slot["scheduleType"] ?? "?") \(slot["startTime"] ?? "?")–\(slot["endTime"] ?? "?") \((slot["enableScheduleType"] as? Bool) == true ? "on" : "off") repeat:\(slot["repeatSchedule"] ?? "?") cabin:\(slot["cabinPriority"] ?? "-") days:\(days.isEmpty ? "none" : days.joined(separator: ","))"
+    }
+
+    private static func json(_ value: Any) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return "\(value)" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

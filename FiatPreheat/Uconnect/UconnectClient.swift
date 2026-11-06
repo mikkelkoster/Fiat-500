@@ -24,6 +24,32 @@ struct Vehicle: Sendable, Identifiable, Hashable, Codable {
     var id: String { vin }
 }
 
+/// How a car's own timers are changed. Each generation of Stellantis EV has its own schedule
+/// service, endpoint and field; the car's timers are read from its status (`evInfo`) under the
+/// same field.
+struct ScheduleService: Sendable, Equatable {
+    let command: String
+    let version: String
+    let path: String
+    let field: String
+
+    /// In order of preference: the first one a car lists is the one to use.
+    static let all: [ScheduleService] = [
+        ScheduleService(command: "CPCOOP", version: "v4", path: "ev/schedule/", field: "chargeSchedulesV4"),
+    ] + ["BCPCHRG", "BCPPLUS", "CPCHRG2", "CPPLUSPHEV", "CPPLUSBEV"].map {
+        ScheduleService(command: $0, version: "v3", path: "ev/schedule/", field: "chargeSchedulesV3")
+    } + [
+        ScheduleService(command: "CPPLUS", version: "v2", path: "ev/schedule/", field: "schedules"),
+        ScheduleService(command: "CP", version: "v1", path: "ev/chargeschedule/", field: "chargeSchedules"),
+    ]
+
+    /// The car's own, from the services it lists; failing that, wherever its status keeps timers.
+    static func of(services: [String], evInfo: [String: Any]?) -> ScheduleService? {
+        if let listed = all.first(where: { services.contains($0.command) }) { return listed }
+        return all.first { ((evInfo?[$0.field] as? [Any])?.isEmpty == false) }
+    }
+}
+
 struct VehicleStatus: Sendable, Equatable, Codable {
     var stateOfCharge: Double?
     var range: Double?
@@ -283,20 +309,14 @@ actor UconnectClient {
         return status
     }
 
-    /// The car's own charging and climate timers, as Fiat sends them.
-    func carSchedules(vin: String) async throws -> [String: Any] {
-        let uid = try await authenticatedUID()
-        return try await signedRequest("GET", "/v4/accounts/\(uid)/vehicles/\(vin)/ev/schedule/")
-    }
-
-    /// Writes the car's timers back (the same shape `carSchedules` returned) and returns the
-    /// correlation id to wait on; the car confirms like a remote command.
-    func setCarSchedules(vin: String, body: [String: Any]) async throws -> String {
+    /// Writes the car's own timers (all of its slots, in the shape the status reports them) and
+    /// returns the correlation id to wait on; the car confirms like a remote command.
+    func setCarSchedules(vin: String, service: ScheduleService, schedules: [[String: Any]]) async throws -> String {
         let uid = try await authenticatedUID()
         let pinToken = try await pinAuthToken(uid: uid)
         let json = try await signedRequest(
-            "POST", "/v4/accounts/\(uid)/vehicles/\(vin)/ev/schedule/",
-            body: body.merging(["pinAuth": pinToken]) { _, new in new }
+            "POST", "/\(service.version)/accounts/\(uid)/vehicles/\(vin)/\(service.path)",
+            body: ["command": service.command, "pinAuth": pinToken, service.field: schedules]
         )
         guard let correlationId = json["correlationId"] as? String else {
             throw UconnectError.commandRejected((json["debugMsg"] as? String) ?? "\(json)")
