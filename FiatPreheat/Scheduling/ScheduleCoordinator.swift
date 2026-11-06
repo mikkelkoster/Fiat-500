@@ -53,14 +53,22 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
             self.center.removePendingNotificationRequests(withIdentifiers: ours)
 
             for schedule in schedules where schedule.isEnabled {
-                for weekday in schedule.weekdays {
-                    let content = UNMutableNotificationContent()
-                    content.title = "Ready by \(schedule.readyTimeText)"
-                    content.body = "Long-press and choose Start now. Skipped if it already started."
-                    content.sound = .default
-                    content.categoryIdentifier = Self.categoryID
-                    content.userInfo = ["scheduleID": schedule.id.uuidString]
+                let content = UNMutableNotificationContent()
+                content.title = "Climate for \(schedule.readyTimeText)"
+                content.body = "Tap Start now to have the car ready on time."
+                content.sound = .default
+                content.categoryIdentifier = Self.categoryID
+                content.userInfo = ["scheduleID": schedule.id.uuidString]
 
+                if schedule.isOnce {
+                    guard let start = schedule.upcomingStarts(after: Date()).first else { continue }
+                    let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+                    let id = "\(Self.requestPrefix)\(schedule.id.uuidString)-once"
+                    self.center.add(UNNotificationRequest(identifier: id, content: content,
+                                                          trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+                    continue
+                }
+                for weekday in schedule.weekdays {
                     let trigger = UNCalendarNotificationTrigger(
                         dateMatching: DateComponents(
                             hour: schedule.start.hour,

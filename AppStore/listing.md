@@ -29,7 +29,7 @@ CLIMATE
 One tap warms or cools the car to the temperature last set inside it, and a live countdown shows on the Lock Screen and in the Dynamic Island. The temperature outside the car is right there to help you decide. Stop it any time, even while the car is still answering.
 
 SCHEDULES
-Set "ready by 07:30 on weekdays" and Klar starts the climate in time. Make as many as you need, for weekdays and weekends.
+Set "ready by 07:30 on weekdays", or just once for today at 18:00. On cars with their own timers, like the Fiat 500e, the schedule is saved in the car and runs on time even with your phone off.
 
 BATTERY AND RANGE
 A clear gauge shows charge and range, coloured by how much is left. Swipe between them; pull down to refresh.
@@ -65,3 +65,6 @@ Klar is an independent app. It is not made by, affiliated with or endorsed by an
 ## Screenshots
 `AppStore/screenshots/6.9/`: 1320 × 2868, iPhone 17 Pro Max, the sample car. Apple scales
 these for smaller iPhones; 6.9" is the only size required.
+
+## What's New in 1.1
+Schedules now run on time. On cars with their own timers, like the Fiat 500e, Klar saves your schedules in the car, so the climate starts even with your phone off. New: one-time schedules, for "ready by 18:00 today".

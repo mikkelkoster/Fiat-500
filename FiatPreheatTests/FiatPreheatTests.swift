@@ -121,3 +121,75 @@ final class RemoteTests: XCTestCase {
         XCTAssertTrue(error.localizedDescription.contains("My Remote"))
     }
 }
+
+final class OneOffAndCarTimerTests: XCTestCase {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
+        return calendar
+    }()
+
+    /// The 500e's unused slot, as its status reports it.
+    private let emptySlot: [String: Any] = [
+        "cabinPriority": false, "chargeToFull": false, "enableScheduleType": false, "endTime": "00:00",
+        "repeatSchedule": true, "scheduleType": "CHARGE", "startTime": "00:00",
+        "scheduledDays": ["monday": false, "tuesday": false, "wednesday": false, "thursday": false,
+                          "friday": false, "saturday": false, "sunday": false],
+    ]
+
+    func testOneOffRunsOnceOnItsDay() {
+        // Friday 6 Nov 2026, 12:00; ready by 18:00 the same day.
+        let noon = calendar.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 12))!
+        let schedule = PreheatSchedule(readyHour: 18, readyMinute: 0, leadMinutes: 20, onceOn: calendar.startOfDay(for: noon))
+        let starts = schedule.upcomingStarts(after: noon, calendar: calendar)
+        XCTAssertEqual(starts.count, 1)
+        XCTAssertEqual(calendar.dateComponents([.day, .hour, .minute], from: starts[0]), DateComponents(day: 6, hour: 17, minute: 40))
+        XCTAssertFalse(schedule.hasPassed(noon, calendar: calendar))
+        XCTAssertTrue(schedule.hasPassed(noon.addingTimeInterval(7 * 3600), calendar: calendar))
+        XCTAssertTrue(schedule.upcomingStarts(after: noon.addingTimeInterval(7 * 3600), calendar: calendar).isEmpty)
+        XCTAssertEqual(schedule.carWeekdays(calendar: calendar), [6], "Friday")
+    }
+
+    func testOneOffIsWrittenAsNonRepeatingReadyByTimer() {
+        let friday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 6))!
+        let schedule = PreheatSchedule(readyHour: 18, readyMinute: 0, onceOn: friday)
+        let slot = CarTimerSlot.climate(for: schedule, like: emptySlot, calendar: calendar)
+        XCTAssertEqual(slot["scheduleType"] as? String, "CLIMATE")
+        XCTAssertEqual(slot["endTime"] as? String, "18:00", "the 500e keeps only the ready-by time")
+        XCTAssertEqual(slot["enableScheduleType"] as? Bool, true)
+        XCTAssertEqual(slot["repeatSchedule"] as? Bool, false)
+        XCTAssertEqual(slot["cabinPriority"] as? Bool, true)
+        let days = slot["scheduledDays"] as? [String: Bool]
+        XCTAssertEqual(days?.filter(\.value).map(\.key), ["friday"])
+    }
+
+    func testRepeatingScheduleKeepsItsDays() {
+        let schedule = PreheatSchedule(readyHour: 7, readyMinute: 30, weekdays: [2, 3, 4, 5, 6])
+        let slot = CarTimerSlot.climate(for: schedule, like: emptySlot)
+        XCTAssertEqual(slot["repeatSchedule"] as? Bool, true)
+        XCTAssertEqual(Set((slot["scheduledDays"] as? [String: Bool])?.filter(\.value).map(\.key) ?? []),
+                       ["monday", "tuesday", "wednesday", "thursday", "friday"])
+    }
+
+    func testSameIgnoresTheStartTimeTheCarRewrites() {
+        let schedule = PreheatSchedule(readyHour: 14, readyMinute: 45, weekdays: [6])
+        var written = CarTimerSlot.climate(for: schedule, like: emptySlot)
+        XCTAssertFalse(CarTimerSlot.same(written, emptySlot))
+        written["startTime"] = "00:00"
+        XCTAssertTrue(CarTimerSlot.same(written, CarTimerSlot.climate(for: schedule, like: emptySlot)))
+        XCTAssertTrue(CarTimerSlot.same(CarTimerSlot.empty(like: written), emptySlot), "handing a slot back leaves it as the car had it")
+    }
+
+    func testScheduleServiceFromServicesOrStatus() {
+        XCTAssertEqual(ScheduleService.of(services: ["RDL", "CPPLUS"], evInfo: nil)?.version, "v2")
+        XCTAssertEqual(ScheduleService.of(services: ["CPPLUSBEV", "CPPLUS"], evInfo: nil)?.field, "chargeSchedulesV3")
+        XCTAssertEqual(ScheduleService.of(services: [], evInfo: ["schedules": [emptySlot]])?.command, "CPPLUS")
+        XCTAssertNil(ScheduleService.of(services: [], evInfo: ["chargeSchedules": []]))
+    }
+
+    func testOldSchedulesWithoutOnceStillLoad() throws {
+        let json = #"[{"id":"7C5B6A3E-1D6B-4D4B-9B57-2E6C1A0F4A11","readyHour":7,"readyMinute":30,"leadMinutes":20,"weekdays":[2,3],"isEnabled":true,"onlyWhenPluggedIn":true}]"#
+        let schedules = try JSONDecoder().decode([PreheatSchedule].self, from: Data(json.utf8))
+        XCTAssertFalse(schedules[0].isOnce)
+    }
+}

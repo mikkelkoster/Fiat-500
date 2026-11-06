@@ -263,3 +263,55 @@ struct Trip: Identifiable, Equatable {
         return trip
     }
 }
+
+// MARK: - Klar's schedules as the car's own timers
+
+/// One of the car's timer slots, as Klar writes it. On the 500e a climate timer is a "ready by"
+/// time: the car keeps only `endTime` and starts the climate itself in time for it. The slot is
+/// changed in place, so fields Klar doesn't know (and the format of each car) survive.
+enum CarTimerSlot {
+    static let days: [(key: String, weekday: Int)] = [("sunday", 1), ("monday", 2), ("tuesday", 3), ("wednesday", 4),
+                                                       ("thursday", 5), ("friday", 6), ("saturday", 7)]
+
+    static func climate(for schedule: PreheatSchedule, like old: [String: Any], calendar: Calendar = .current) -> [String: Any] {
+        var slot = old
+        slot["scheduleType"] = "CLIMATE"
+        slot["startTime"] = clock(schedule.start.hour, schedule.start.minute)
+        slot["endTime"] = clock(schedule.readyHour, schedule.readyMinute)
+        slot["enableScheduleType"] = true
+        slot["repeatSchedule"] = !schedule.isOnce
+        if old["cabinPriority"] != nil { slot["cabinPriority"] = true }
+        if old["chargeToFull"] != nil { slot["chargeToFull"] = false }
+        let weekdays = schedule.carWeekdays(calendar: calendar)
+        slot["scheduledDays"] = Dictionary(uniqueKeysWithValues: days.map { ($0.key, weekdays.contains($0.weekday)) })
+        return slot
+    }
+
+    /// A slot handed back: off, no days, as the car shows an unused one.
+    static func empty(like old: [String: Any]) -> [String: Any] {
+        var slot = old
+        slot["scheduleType"] = "CHARGE"
+        slot["startTime"] = "00:00"
+        slot["endTime"] = "00:00"
+        slot["enableScheduleType"] = false
+        slot["repeatSchedule"] = true
+        if old["cabinPriority"] != nil { slot["cabinPriority"] = false }
+        slot["scheduledDays"] = Dictionary(uniqueKeysWithValues: days.map { ($0.key, false) })
+        return slot
+    }
+
+    /// Whether two slots run the same timer. The start time doesn't count: the 500e keeps its
+    /// own (00:00) for climate timers.
+    static func same(_ a: [String: Any], _ b: [String: Any]) -> Bool {
+        let keys = ["scheduleType", "endTime", "enableScheduleType", "repeatSchedule", "scheduledDays", "cabinPriority"]
+        return keys.allSatisfy { key in
+            switch (a[key], b[key]) {
+            case (nil, nil): true
+            case let (x?, y?): (x as AnyObject).isEqual(y)
+            default: false
+            }
+        }
+    }
+
+    static func clock(_ hour: Int, _ minute: Int) -> String { String(format: "%02d:%02d", hour, minute) }
+}

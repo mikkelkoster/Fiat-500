@@ -38,6 +38,7 @@ struct ScheduleSheet: View {
             }
         }
         .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.4), value: page)
+        .task { await model.syncCarTimersIfDue() }
         .background(V.surface.ignoresSafeArea())
         // One height for every step, so the sheet doesn't jump while it opens.
         .varmeSheet([.large])
@@ -63,11 +64,40 @@ struct ScheduleSheet: View {
             .padding(.horizontal, V.gutter)
             .padding(.top, 20)
 
+            if !model.schedules.isEmpty, let note = syncNote {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(note).font(V.label).foregroundStyle(V.textMuted).fixedSize(horizontal: false, vertical: true)
+                    if case .failed = model.carTimerSync {
+                        Button("Try again") { Task { await model.syncCarTimers() } }.font(V.label).foregroundStyle(V.text)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, V.gutter + 4)
+                .padding(.top, 14)
+                .animation(.easeOut(duration: 0.2), value: note)
+            }
+
             Spacer(minLength: 0)
             VButton(title: "Add schedule", icon: "plus", glass: true) { add() }
                 .padding(.horizontal, V.gutter)
                 .padding(.top, 20)
                 .padding(.bottom, 24)
+        }
+    }
+
+    /// Where the schedules live: in the car, or as a reminder to tap.
+    private var syncNote: String? {
+        let on = model.schedules.filter(\.isEnabled)
+        guard !on.isEmpty else { return nil }
+        switch model.carTimerSync {
+        case .saving: return "Saving to the car…"
+        case .failed(let reason): return "Couldn't save to the car. \(reason) Until then, Klar reminds you to tap Start now."
+        case .unsupported: return "This car can't keep timers, so Klar reminds you to tap Start now."
+        case .idle, .saved:
+            let inCar = on.filter { model.schedulesInCar.contains($0.id) }.count
+            if inCar == on.count { return "Saved in the car. It runs on time, even with your phone off." }
+            if inCar > 0 { return "The car has room for \(inCar). The others come as a reminder to tap Start now." }
+            return model.carKeepsTimers ? nil : "Klar reminds you to tap Start now."
         }
     }
 
@@ -137,6 +167,7 @@ private struct ScheduleRow: View {
 
 /// Editing one schedule.
 private struct ScheduleEditor: View {
+    @Environment(CarModel.self) private var model
     @Binding var draft: PreheatSchedule
     let isNew: Bool
     let onSave: (PreheatSchedule) -> Void
@@ -163,6 +194,28 @@ private struct ScheduleEditor: View {
                 .padding(.bottom, 8)
                 .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(V.raised))
 
+                HStack(spacing: 8) {
+                    modeButton("Repeat", selected: !draft.isOnce) { repeating() }
+                    modeButton("Once", selected: draft.isOnce) { once() }
+                }
+
+                if draft.isOnce {
+                    HStack {
+                        Text("Day").font(V.body).foregroundStyle(V.text)
+                        Spacer()
+                        DatePicker("Day", selection: onceDay, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+                            .datePickerStyle(.compact)
+                            .labelsHidden()
+                            .colorScheme(.dark)
+                    }
+                    .padding(.horizontal, 20).frame(height: 60)
+                    .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
+                    if draft.hasPassed() {
+                        Text("That time has passed. Pick a later time or another day.")
+                            .font(V.label).foregroundStyle(V.textMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
                 HStack(spacing: 0) {
                     ForEach(PreheatSchedule.weekOrder, id: \.self) { day in
                         if day != PreheatSchedule.weekOrder.first { Spacer(minLength: 4) }
@@ -182,8 +235,12 @@ private struct ScheduleEditor: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                }
 
-                VSwitchRow(title: "Only when plugged in", isOn: $draft.onlyWhenPluggedIn)
+                // The car's own timers decide that themselves; this is for reminders.
+                if !model.carKeepsTimers {
+                    VSwitchRow(title: "Only when plugged in", isOn: $draft.onlyWhenPluggedIn)
+                }
             }
             .padding(.horizontal, V.gutter)
             .padding(.top, 20)
@@ -192,8 +249,8 @@ private struct ScheduleEditor: View {
 
             VStack(spacing: 8) {
                 VButton(title: "Save schedule", glass: true) { onSave(draft) }
-                    .disabled(draft.weekdays.isEmpty)
-                    .opacity(draft.weekdays.isEmpty ? 0.5 : 1)
+                    .disabled(!canSave)
+                    .opacity(canSave ? 1 : 0.5)
                 if !isNew {
                     Button { onDelete(draft) } label: {
                         Text("Delete schedule").font(V.label).foregroundStyle(V.danger).frame(height: 44)
@@ -204,6 +261,41 @@ private struct ScheduleEditor: View {
             .padding(.top, 24)
             .padding(.bottom, 24)
         }
+    }
+
+    private var canSave: Bool { draft.isOnce ? !draft.hasPassed() : !draft.weekdays.isEmpty }
+
+    private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            guard !selected else { return }
+            Haptics.select()
+            withAnimation(.easeOut(duration: 0.2)) { action() }
+        } label: {
+            Text(title)
+                .font(selected ? V.sora(14, .semibold) : V.sora(14))
+                .foregroundStyle(selected ? V.ground : V.textMuted)
+                .frame(maxWidth: .infinity).frame(height: 40)
+                .background(Capsule().fill(selected ? V.text : V.raised))
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func repeating() {
+        draft.onceOn = nil
+        if draft.weekdays.isEmpty { draft.weekdays = [2, 3, 4, 5, 6] }
+    }
+
+    /// Today if the time is still ahead, otherwise tomorrow.
+    private func once() {
+        let today = Calendar.current.startOfDay(for: Date())
+        draft.onceOn = today
+        if draft.hasPassed() { draft.onceOn = Calendar.current.date(byAdding: .day, value: 1, to: today) }
+    }
+
+    private var onceDay: Binding<Date> {
+        Binding(get: { draft.onceOn ?? Date() },
+                set: { draft.onceOn = Calendar.current.startOfDay(for: $0) })
     }
 
     /// The leave time as a date for the wheel; only the hour and minute matter.

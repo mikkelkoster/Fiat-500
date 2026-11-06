@@ -123,6 +123,7 @@ struct HomeScreen: View {
             await model.refreshStatus()
             await location
             await model.loadWeather()
+            await model.syncCarTimersIfDue()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(model.status?.isCharging == true ? 30 : 60))
                 guard !Task.isCancelled, !refreshing else { continue }

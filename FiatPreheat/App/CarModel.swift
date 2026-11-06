@@ -90,8 +90,31 @@ final class CarModel {
             // The sample car's schedules are pretend: nothing saved, nothing scheduled.
             guard !Demo.isActive else { return }
             defaults.set(try? JSONEncoder().encode(schedules), forKey: Keys.schedules)
-            ScheduleCoordinator.shared.reschedule(schedules)
+            rescheduleReminders()
         }
+    }
+
+    /// Schedules the car keeps in its own timers; the rest fall back to a reminder to tap.
+    private(set) var schedulesInCar: Set<PreheatSchedule.ID> = [] {
+        didSet { if schedulesInCar != oldValue { rescheduleReminders() } }
+    }
+
+    enum CarTimerSync: Equatable {
+        case idle, saving, saved
+        /// The car has no timers Klar can use.
+        case unsupported
+        case failed(String)
+    }
+    private(set) var carTimerSync: CarTimerSync = .idle
+
+    /// Whether this car keeps Klar's schedules itself, as of the last time Klar looked.
+    var carKeepsTimers: Bool {
+        Demo.isActive || (selectedVIN.map { defaults.bool(forKey: "carKeepsTimers.\($0)") } ?? false)
+    }
+
+    private func rescheduleReminders() {
+        guard !Demo.isActive else { return }
+        ScheduleCoordinator.shared.reschedule(schedules.filter { !schedulesInCar.contains($0.id) })
     }
 
     /// The 500e stops preconditioning on its own; treat it as running for this long.
@@ -206,6 +229,7 @@ final class CarModel {
         schedules = defaults.data(forKey: Keys.schedules)
             .flatMap { try? JSONDecoder().decode([PreheatSchedule].self, from: $0) } ?? []
         lastPreheatStart = defaults.object(forKey: Keys.lastPreheat) as? Date
+        schedulesInCar = Set(slotMapping.keys)
 
         hasAccount = AccountStore.load() != nil
         plate = defaults.string(forKey: carKey(Keys.plate)) ?? ""
@@ -538,11 +562,117 @@ final class CarModel {
             schedules.append(schedule)
         }
         publishSnapshot()
+        Task { await syncCarTimers() }
     }
 
     func deleteSchedule(_ id: PreheatSchedule.ID) {
         schedules.removeAll { $0.id == id }
         publishSnapshot()
+        Task { await syncCarTimers() }
+    }
+
+    /// One-offs that have run are done; they leave the list (and the car, at the next sync).
+    @discardableResult
+    func dropPassedOneOffs() -> Bool {
+        let before = schedules.count
+        schedules.removeAll { $0.hasPassed() }
+        return schedules.count != before
+    }
+
+    private var carTimersCheckedAt: Date?
+
+    /// On opening the app: clears one-offs that have run and checks the car's timers now and
+    /// then, so a slot changed in the car (or a one-off the car has used) is put right.
+    func syncCarTimersIfDue() async {
+        let dropped = dropPassedOneOffs()
+        guard dropped || Date().timeIntervalSince(carTimersCheckedAt ?? .distantPast) > 6 * 3600 else { return }
+        carTimersCheckedAt = Date()
+        await syncCarTimers()
+    }
+
+    private var slotMappingKey: String? { selectedVIN.map { "carTimerSlots.\($0)" } }
+
+    /// Which of the car's slots hold which of Klar's schedules.
+    private var slotMapping: [PreheatSchedule.ID: Int] {
+        get {
+            let stored = slotMappingKey.flatMap { defaults.dictionary(forKey: $0) as? [String: Int] } ?? [:]
+            return Dictionary(uniqueKeysWithValues: stored.compactMap { key, slot in UUID(uuidString: key).map { ($0, slot) } })
+        }
+        set {
+            guard let key = slotMappingKey else { return }
+            defaults.set(Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.uuidString, $0.value) }), forKey: key)
+        }
+    }
+
+    /// Writes the switched-on schedules into the car's own timers, which run on the car's clock
+    /// with the phone off. Klar uses slots that are off or already its own, never a timer the
+    /// owner set in the car; schedules that don't fit, or a car without timers, get reminders.
+    func syncCarTimers() async {
+        if Demo.isActive {
+            schedulesInCar = Set(schedules.filter(\.isEnabled).map(\.id))
+            carTimerSync = .saved
+            return
+        }
+        guard hasAccount, let vin = selectedVIN else { return }
+        dropPassedOneOffs()
+        carTimerSync = .saving
+        let read: (service: ScheduleService?, slots: [[String: Any]], services: [String])
+        do {
+            read = try await carTimerSlots()
+        } catch {
+            // The car's timers are as Klar last left them; only the save is in doubt.
+            schedulesInCar = Set(slotMapping.keys)
+            carTimerSync = .failed(error.localizedDescription)
+            return
+        }
+        guard let service = read.service, service.version != "v1", !read.slots.isEmpty else {
+            defaults.set(false, forKey: "carKeepsTimers.\(vin)")
+            schedulesInCar = []
+            carTimerSync = .unsupported
+            return
+        }
+        defaults.set(true, forKey: "carKeepsTimers.\(vin)")
+
+        let active = schedules.filter(\.isEnabled)
+        let ours = Set(slotMapping.values)
+        var mapping = slotMapping.filter { id, slot in active.contains { $0.id == id } && slot < read.slots.count }
+        var free = read.slots.indices.filter { i in
+            !mapping.values.contains(i) && (ours.contains(i) || (read.slots[i]["enableScheduleType"] as? Bool) != true)
+        }
+        for schedule in active where mapping[schedule.id] == nil {
+            guard !free.isEmpty else { break }
+            mapping[schedule.id] = free.removeFirst()
+        }
+
+        var slots = read.slots
+        for i in slots.indices where ours.contains(i) && !mapping.values.contains(i) {
+            slots[i] = CarTimerSlot.empty(like: slots[i])
+        }
+        for (id, i) in mapping {
+            if let schedule = active.first(where: { $0.id == id }) { slots[i] = CarTimerSlot.climate(for: schedule, like: slots[i]) }
+        }
+
+        if zip(slots, read.slots).allSatisfy({ CarTimerSlot.same($0, $1) }) {
+            slotMapping = mapping
+            schedulesInCar = Set(mapping.keys)
+            carTimerSync = .saved
+            return
+        }
+        do {
+            let result = try await writeCarTimerSlots(slots, service: service)
+            if result == .failed {
+                schedulesInCar = []
+                carTimerSync = .failed("The car didn't take the timers.")
+            } else {
+                // No answer yet is usually a sleeping car that takes it later.
+                slotMapping = mapping
+                schedulesInCar = Set(mapping.keys)
+                carTimerSync = .saved
+            }
+        } catch {
+            schedulesInCar = []
+            carTimerSync = .failed(error.localizedDescription)
+        }
     }
 
     /// Fired by a notification or background refresh for one schedule: honours its "only when plugged in".
