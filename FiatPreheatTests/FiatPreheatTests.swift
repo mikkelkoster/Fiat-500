@@ -137,6 +137,43 @@ final class OneOffAndCarTimerTests: XCTestCase {
                           "friday": false, "saturday": false, "sunday": false],
     ]
 
+    private func climateSlot(_ end: String) -> [String: Any] {
+        var slot = emptySlot
+        slot["scheduleType"] = "CLIMATE"; slot["endTime"] = end; slot["enableScheduleType"] = true
+        slot["scheduledDays"] = ["monday": true, "tuesday": true, "wednesday": true, "thursday": true,
+                                 "friday": true, "saturday": true, "sunday": true]
+        return slot
+    }
+
+    func testSwitchingOffClearsKlarsSlotAndKeepsItUntilTheCarShowsItOff() {
+        let schedule = PreheatSchedule(readyHour: 9, readyMinute: 30)
+        let read = [climateSlot("09:30"), emptySlot, emptySlot]
+        // Switched off: nothing active, but slot 0 is still Klar's and on in the car.
+        let plan = CarTimerSlot.plan(slots: read, active: [], mapping: [schedule.id: 0], owned: [0], calendar: calendar)
+        XCTAssertEqual(plan.slots[0]["enableScheduleType"] as? Bool, false)
+        XCTAssertTrue(plan.mapping.isEmpty)
+        XCTAssertEqual(plan.releasing, [0], "kept as Klar's until the car reports it off")
+
+        // The car missed the clear: the next pass, with the mapping gone, still clears it.
+        let again = CarTimerSlot.plan(slots: read, active: [], mapping: [:], owned: [0], calendar: calendar)
+        XCTAssertEqual(again.slots[0]["enableScheduleType"] as? Bool, false)
+        XCTAssertEqual(again.releasing, [0])
+
+        // Once the car shows it off, there's nothing left to hand back.
+        let done = CarTimerSlot.plan(slots: [emptySlot, emptySlot, emptySlot], active: [], mapping: [:], owned: [0], calendar: calendar)
+        XCTAssertTrue(done.releasing.isEmpty)
+        XCTAssertTrue(zip(done.slots, [emptySlot, emptySlot, emptySlot]).allSatisfy { CarTimerSlot.same($0, $1) })
+    }
+
+    func testOwnersTimerIsNeverTouched() {
+        let schedule = PreheatSchedule(readyHour: 7, readyMinute: 0)
+        let owners = climateSlot("06:15")
+        let plan = CarTimerSlot.plan(slots: [owners, emptySlot, emptySlot], active: [schedule], mapping: [:], owned: [], calendar: calendar)
+        XCTAssertTrue(CarTimerSlot.same(plan.slots[0], owners))
+        XCTAssertEqual(plan.mapping[schedule.id], 1)
+        XCTAssertTrue(plan.releasing.isEmpty)
+    }
+
     func testOneOffRunsOnceOnItsDay() {
         // Friday 6 Nov 2026, 12:00; ready by 18:00 the same day.
         let noon = calendar.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 12))!

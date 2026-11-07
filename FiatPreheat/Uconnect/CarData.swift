@@ -314,4 +314,32 @@ enum CarTimerSlot {
     }
 
     static func clock(_ hour: Int, _ minute: Int) -> String { String(format: "%02d:%02d", hour, minute) }
+
+    /// What the car's slots should hold for these switched-on schedules.
+    /// - `mapping`: which slot each schedule held last time; `owned`: every slot Klar still counts
+    ///   as its own (including ones handed back that the car may not have cleared yet).
+    /// - Klar only takes slots that are off or its own, and clears every slot it owns that no
+    ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+    static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+                     mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+                     calendar: Calendar = .current)
+        -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+        let isOn = { (i: Int) in (read[i]["enableScheduleType"] as? Bool) == true }
+        var mapping = old.filter { id, slot in active.contains { $0.id == id } && slot < read.count }
+        var free = read.indices.filter { i in !mapping.values.contains(i) && (owned.contains(i) || !isOn(i)) }
+        for schedule in active where mapping[schedule.id] == nil {
+            guard !free.isEmpty else { break }
+            mapping[schedule.id] = free.removeFirst()
+        }
+        var slots = read
+        var releasing: Set<Int> = []
+        for i in slots.indices where owned.contains(i) && !mapping.values.contains(i) {
+            if isOn(i) { releasing.insert(i) }
+            slots[i] = empty(like: slots[i])
+        }
+        for (id, i) in mapping {
+            if let schedule = active.first(where: { $0.id == id }) { slots[i] = climate(for: schedule, like: slots[i], calendar: calendar) }
+        }
+        return (slots, mapping, releasing)
+    }
 }

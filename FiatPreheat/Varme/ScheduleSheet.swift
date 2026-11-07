@@ -38,7 +38,7 @@ struct ScheduleSheet: View {
             }
         }
         .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.4), value: page)
-        .task { await model.syncCarTimersIfDue() }
+        .task { await model.syncCarTimers() }
         .background(V.surface.ignoresSafeArea())
         // One height for every step, so the sheet doesn't jump while it opens.
         .varmeSheet([.large])

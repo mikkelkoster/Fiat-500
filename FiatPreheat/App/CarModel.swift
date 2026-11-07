@@ -582,15 +582,33 @@ final class CarModel {
     private var carTimersCheckedAt: Date?
 
     /// On opening the app: clears one-offs that have run and checks the car's timers now and
-    /// then, so a slot changed in the car (or a one-off the car has used) is put right.
+    /// then, so a slot changed in the car (or a one-off the car has used) is put right. A slot
+    /// Klar has handed back but the car still shows on is checked every time.
     func syncCarTimersIfDue() async {
         let dropped = dropPassedOneOffs()
-        guard dropped || Date().timeIntervalSince(carTimersCheckedAt ?? .distantPast) > 6 * 3600 else { return }
-        carTimersCheckedAt = Date()
+        let releasing = !ownedSlots.subtracting(slotMapping.values).isEmpty
+        guard dropped || releasing || Date().timeIntervalSince(carTimersCheckedAt ?? .distantPast) > 3600 else { return }
         await syncCarTimers()
     }
 
     private var slotMappingKey: String? { selectedVIN.map { "carTimerSlots.\($0)" } }
+    private var ownedSlotsKey: String? { selectedVIN.map { "carTimerOwned.\($0)" } }
+
+    /// Every slot Klar has written to and not yet seen off again: the slots holding its schedules,
+    /// plus any it has handed back that the car still reports on. Klar keeps clearing those until
+    /// the car shows them off, so a clear the car missed can't leave a timer running.
+    private var ownedSlots: Set<Int> {
+        get {
+            guard let key = ownedSlotsKey, let stored = defaults.array(forKey: key) as? [Int] else {
+                return Set(slotMapping.values)
+            }
+            return Set(stored)
+        }
+        set {
+            guard let key = ownedSlotsKey else { return }
+            defaults.set(newValue.sorted(), forKey: key)
+        }
+    }
 
     /// Which of the car's slots hold which of Klar's schedules.
     private var slotMapping: [PreheatSchedule.ID: Int] {
@@ -607,7 +625,31 @@ final class CarModel {
     /// Writes the switched-on schedules into the car's own timers, which run on the car's clock
     /// with the phone off. Klar uses slots that are off or already its own, never a timer the
     /// owner set in the car; schedules that don't fit, or a car without timers, get reminders.
+    ///
+    /// One sync runs at a time. Changes made while one runs (a switch flipped twice, say) are
+    /// written by one more pass afterwards, so the car always ends up with the latest list
+    /// rather than whichever write happened to land last.
     func syncCarTimers() async {
+        if let running = carTimerSyncTask {
+            carTimerSyncAgain = true
+            await running.value
+            return
+        }
+        let task = Task { @MainActor in
+            repeat {
+                carTimerSyncAgain = false
+                await syncCarTimersOnce()
+            } while carTimerSyncAgain
+        }
+        carTimerSyncTask = task
+        await task.value
+        carTimerSyncTask = nil
+    }
+
+    private var carTimerSyncTask: Task<Void, Never>?
+    private var carTimerSyncAgain = false
+
+    private func syncCarTimersOnce() async {
         if Demo.isActive {
             schedulesInCar = Set(schedules.filter(\.isEnabled).map(\.id))
             carTimerSync = .saved
@@ -615,6 +657,7 @@ final class CarModel {
         }
         guard hasAccount, let vin = selectedVIN else { return }
         dropPassedOneOffs()
+        carTimersCheckedAt = Date()
         carTimerSync = .saving
         let read: (service: ScheduleService?, slots: [[String: Any]], services: [String])
         do {
@@ -633,39 +676,27 @@ final class CarModel {
         }
         defaults.set(true, forKey: "carKeepsTimers.\(vin)")
 
-        let active = schedules.filter(\.isEnabled)
-        let ours = Set(slotMapping.values)
-        var mapping = slotMapping.filter { id, slot in active.contains { $0.id == id } && slot < read.slots.count }
-        var free = read.slots.indices.filter { i in
-            !mapping.values.contains(i) && (ours.contains(i) || (read.slots[i]["enableScheduleType"] as? Bool) != true)
-        }
-        for schedule in active where mapping[schedule.id] == nil {
-            guard !free.isEmpty else { break }
-            mapping[schedule.id] = free.removeFirst()
-        }
+        let plan = CarTimerSlot.plan(slots: read.slots, active: schedules.filter(\.isEnabled),
+                                     mapping: slotMapping, owned: ownedSlots)
+        let mapping = plan.mapping
 
-        var slots = read.slots
-        for i in slots.indices where ours.contains(i) && !mapping.values.contains(i) {
-            slots[i] = CarTimerSlot.empty(like: slots[i])
-        }
-        for (id, i) in mapping {
-            if let schedule = active.first(where: { $0.id == id }) { slots[i] = CarTimerSlot.climate(for: schedule, like: slots[i]) }
-        }
-
-        if zip(slots, read.slots).allSatisfy({ CarTimerSlot.same($0, $1) }) {
+        if zip(plan.slots, read.slots).allSatisfy({ CarTimerSlot.same($0, $1) }) {
             slotMapping = mapping
+            ownedSlots = Set(mapping.values)
             schedulesInCar = Set(mapping.keys)
             carTimerSync = .saved
             return
         }
         do {
-            let result = try await writeCarTimerSlots(slots, service: service)
+            let result = try await writeCarTimerSlots(plan.slots, service: service)
             if result == .failed {
                 schedulesInCar = []
                 carTimerSync = .failed("The car didn't take the timers.")
             } else {
-                // No answer yet is usually a sleeping car that takes it later.
+                // No answer yet is usually a sleeping car that takes it later. Slots handed back
+                // stay Klar's until the car reports them off, so a missed clear is sent again.
                 slotMapping = mapping
+                ownedSlots = Set(mapping.values).union(plan.releasing)
                 schedulesInCar = Set(mapping.keys)
                 carTimerSync = .saved
             }

@@ -106,14 +106,16 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
     private func handleBackgroundRefresh(_ task: BGAppRefreshTask) {
         let work = Task { @MainActor in
             let model = CarModel.shared
-            if let due = Self.due(in: model.schedules, now: Date()), !Self.alreadyFired(due.start) {
+            // Schedules the car keeps run on the car's own clock; only the rest are Klar's to start.
+            let reminded = model.schedules.filter { !model.schedulesInCar.contains($0.id) }
+            if let due = Self.due(in: reminded, now: Date()), !Self.alreadyFired(due.start) {
                 Self.markFired(due.start)
                 await model.scheduledPreheat(scheduleID: due.schedule.id)
             } else if CarAlerts.anyOn {
                 // Reading the status runs the alert checks.
                 await model.refreshStatus()
             }
-            self.submitBackgroundRefresh(for: model.schedules)
+            self.submitBackgroundRefresh(for: reminded)
             task.setTaskCompleted(success: true)
         }
         task.expirationHandler = { work.cancel() }
