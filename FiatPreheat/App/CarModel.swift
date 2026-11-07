@@ -649,9 +649,25 @@ final class CarModel {
     private var carTimerSyncTask: Task<Void, Never>?
     private var carTimerSyncAgain = false
 
+    /// Timers switched on in the car that aren't Klar's schedules, as of the last look. The Fiat
+    /// app doesn't show these, so Klar lists them and lets the owner turn them off.
+    private(set) var otherCarTimers: [CarTimerSlot.Info] = []
+    private var slotsToTurnOff: Set<Int> = []
+
+    /// Switches off one of the car's timers that isn't one of Klar's schedules.
+    func turnOffCarTimer(slot: Int) async {
+        slotsToTurnOff.insert(slot)
+        otherCarTimers.removeAll { $0.slot == slot }
+        await syncCarTimers()
+    }
+
     private func syncCarTimersOnce() async {
         if Demo.isActive {
             schedulesInCar = Set(schedules.filter(\.isEnabled).map(\.id))
+            if ProcessInfo.processInfo.arguments.contains("-demoOtherTimer") {
+                otherCarTimers = [CarTimerSlot.Info(slot: 2, title: "Climate ready by 09:30", days: "Every day")]
+                    .filter { !slotsToTurnOff.contains($0.slot) }
+            }
             carTimerSync = .saved
             return
         }
@@ -676,13 +692,19 @@ final class CarModel {
         }
         defaults.set(true, forKey: "carKeepsTimers.\(vin)")
 
+        let turningOff = slotsToTurnOff
         let plan = CarTimerSlot.plan(slots: read.slots, active: schedules.filter(\.isEnabled),
-                                     mapping: slotMapping, owned: ownedSlots)
+                                     mapping: slotMapping, owned: ownedSlots.union(turningOff))
         let mapping = plan.mapping
+        let others = { (owned: Set<Int>) in
+            plan.slots.indices.filter { !owned.contains($0) }.compactMap { CarTimerSlot.info(plan.slots[$0], slot: $0) }
+        }
 
         if zip(plan.slots, read.slots).allSatisfy({ CarTimerSlot.same($0, $1) }) {
             slotMapping = mapping
             ownedSlots = Set(mapping.values)
+            slotsToTurnOff.subtract(turningOff)
+            otherCarTimers = others(ownedSlots)
             schedulesInCar = Set(mapping.keys)
             carTimerSync = .saved
             return
@@ -697,6 +719,8 @@ final class CarModel {
                 // stay Klar's until the car reports them off, so a missed clear is sent again.
                 slotMapping = mapping
                 ownedSlots = Set(mapping.values).union(plan.releasing)
+                slotsToTurnOff.subtract(turningOff)
+                otherCarTimers = others(ownedSlots)
                 schedulesInCar = Set(mapping.keys)
                 carTimerSync = .saved
             }

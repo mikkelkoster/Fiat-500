@@ -77,12 +77,46 @@ struct ScheduleSheet: View {
                 .animation(.easeOut(duration: 0.2), value: note)
             }
 
+            if !model.otherCarTimers.isEmpty { otherTimers }
+
             Spacer(minLength: 0)
             VButton(title: "Add schedule", icon: "plus", glass: true) { add() }
                 .padding(.horizontal, V.gutter)
                 .padding(.top, 20)
                 .padding(.bottom, 24)
         }
+    }
+
+    /// Timers switched on in the car that aren't in the list above. The Fiat app doesn't show
+    /// them, so this is the one place the owner can see and stop them.
+    private var otherTimers: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Also on in the car").font(V.label).foregroundStyle(V.textMuted)
+                .padding(.horizontal, 4)
+            ForEach(model.otherCarTimers) { timer in
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(timer.title).font(V.body).foregroundStyle(V.text)
+                        Text(timer.days).font(V.label).foregroundStyle(V.textMuted)
+                    }
+                    Spacer(minLength: 8)
+                    Button {
+                        Haptics.notify(.success)
+                        Task { await model.turnOffCarTimer(slot: timer.slot) }
+                    } label: {
+                        Text("Turn off").font(V.label).foregroundStyle(V.text)
+                            .padding(.vertical, 12).padding(.horizontal, 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.leading, 16)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(V.text.opacity(0.05)))
+            }
+        }
+        .padding(.horizontal, V.gutter)
+        .padding(.top, 22)
+        .transition(.opacity)
     }
 
     /// Where the schedules live: in the car, or as a reminder to tap.

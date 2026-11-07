@@ -165,6 +165,16 @@ final class OneOffAndCarTimerTests: XCTestCase {
         XCTAssertTrue(zip(done.slots, [emptySlot, emptySlot, emptySlot]).allSatisfy { CarTimerSlot.same($0, $1) })
     }
 
+    func testTurningOffATimerKlarDidntSet() {
+        // The 09:30 every-day timer left in the car on 7 Nov, which Klar no longer counted as its own.
+        let stray = climateSlot("09:30")
+        XCTAssertEqual(CarTimerSlot.info(stray, slot: 0), CarTimerSlot.Info(slot: 0, title: "Climate ready by 09:30", days: "Every day"))
+        XCTAssertNil(CarTimerSlot.info(emptySlot, slot: 1))
+        let plan = CarTimerSlot.plan(slots: [stray, emptySlot, emptySlot], active: [], mapping: [:], owned: [0], calendar: calendar)
+        XCTAssertEqual(plan.slots[0]["enableScheduleType"] as? Bool, false)
+        XCTAssertEqual(plan.slots[0]["cabinPriority"] as? Bool, false)
+    }
+
     func testOwnersTimerIsNeverTouched() {
         let schedule = PreheatSchedule(readyHour: 7, readyMinute: 0)
         let owners = climateSlot("06:15")

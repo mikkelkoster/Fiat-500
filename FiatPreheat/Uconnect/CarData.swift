@@ -315,6 +315,29 @@ enum CarTimerSlot {
 
     static func clock(_ hour: Int, _ minute: Int) -> String { String(format: "%02d:%02d", hour, minute) }
 
+    /// A switched-on timer, described for the owner.
+    struct Info: Identifiable, Equatable {
+        let slot: Int
+        let title: String
+        let days: String
+        var id: Int { slot }
+    }
+
+    static func info(_ slot: [String: Any], slot index: Int) -> Info? {
+        guard (slot["enableScheduleType"] as? Bool) == true else { return nil }
+        let end = slot["endTime"] as? String ?? "--:--"
+        let title: String = switch slot["scheduleType"] as? String {
+        case "CLIMATE": "Climate ready by \(end)"
+        case "CHARGE": "Charging \(slot["startTime"] as? String ?? "--:--")–\(end)"
+        default: "Timer until \(end)"
+        }
+        let on = slot["scheduledDays"] as? [String: Bool] ?? [:]
+        let weekdays = Set(days.filter { on[$0.key] == true }.map(\.weekday))
+        let repeats = slot["repeatSchedule"] as? Bool ?? true
+        let text = weekdays.isEmpty ? "No days" : Weekdays.text(weekdays)
+        return Info(slot: index, title: title, days: repeats ? text : "Once, \(text)")
+    }
+
     /// What the car's slots should hold for these switched-on schedules.
     /// - `mapping`: which slot each schedule held last time; `owned`: every slot Klar still counts
     ///   as its own (including ones handed back that the car may not have cleared yet).

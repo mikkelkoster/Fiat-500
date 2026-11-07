@@ -93,7 +93,7 @@ struct HomeScreen: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .find: FindCarSheet()
-            case .schedule: ScheduleSheet(startsEmpty: model.schedules.isEmpty)
+            case .schedule: ScheduleSheet(startsEmpty: model.schedules.isEmpty && model.otherCarTimers.isEmpty)
             case .settings: SettingsSheet()
             case .trips: TripsSheet()
             }
