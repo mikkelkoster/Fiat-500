@@ -1,14 +1,17 @@
 # Klar: App Store listing
 
 Everything App Store Connect asks for on the app's product page, ready to paste.
-Limits are Apple's; counts are given where they matter.
+Limits are Apple's; counts are given where they matter. Written to match the 1.1 screenshots
+(`AppStore/screenshots/6.9-v2/`): lead with the feeling, then schedules, then the daily glance;
+say plainly that Klar is an add-on to the car brand's own connected services.
 
 ## Name (30)
-**Klar**
-If taken: `Klar: Car Remote` (16)
+**Klar: Car Remote** (16)
 
 ## Subtitle (30)
-`Climate, lock and find your EV` (30)
+`Preheat, lock & find your car` (29)
+(Was "Climate, lock and find your EV". "Preheat" is the word people search for; "car" rather than "EV"
+because petrol and hybrid Jeeps work too, for locking and lights.)
 
 ## Category
 Primary: **Utilities**. Secondary: **Travel** (optional).
@@ -20,39 +23,48 @@ $4.99 one-time (Apple sets the matching price in each country). No in-app purcha
 4+ (answer "None" to every content question).
 
 ## Promotional text (170, can change without review)
-Get in to the right temperature. Warm or cool the cabin, lock or unlock, flash the lights and see the battery from your iPhone, your wrist, a widget or Siri.
+New: schedules saved in the car's own timers, so it's warm on time even with your phone off. Or schedule just once, for tonight. (142)
 
 ## Description (4000)
-Klar makes the car's remote features quick and calm to use.
+Get in. It's already warm.
+
+Klar is a calm, quick remote for your connected car. Warm or cool the cabin, check the battery, find where you parked and lock up, from your iPhone, the Lock Screen, Apple Watch or Siri.
+
+WORKS WITH YOUR CAR BRAND'S APP
+Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. It is an add-on to your car brand's own app: you sign in with the same account, and Klar uses your car's remote-services plan (for example My Remote or Uconnect).
 
 CLIMATE
-One tap warms or cools the car to the temperature last set inside it, and a live countdown shows on the Lock Screen and in the Dynamic Island. The temperature outside the car is right there to help you decide. Stop it any time, even while the car is still answering.
+One tap warms or cools the car to the temperature last set inside it. A live countdown shows on the Lock Screen and in the Dynamic Island, and the temperature outside the car is right there to help you decide. Stop it any time.
 
-SCHEDULES
-Set "ready by 07:30 on weekdays", or just once for today at 18:00. On cars with their own timers, like the Fiat 500e, the schedule is saved in the car and runs on time even with your phone off.
+SCHEDULES (NEW)
+Set "ready by 07:30 on weekdays", or just once for tonight at 18:00. On cars with their own timers, like the Fiat 500e, Klar saves the schedule in the car itself, so it runs on time even with your phone off. Other cars get a reminder to tap Start.
 
 BATTERY AND RANGE
-A clear gauge shows charge and range, coloured by how much is left. Swipe between them; pull down to refresh.
+A clear gauge shows charge, range and charging, coloured by how much is left. Swipe between them; pull down to refresh.
 
-LOCK, UNLOCK, LIGHTS, BOOT, FIND
-Slide to lock or unlock. Flash the lights to spot the car in a car park, unlock the boot, and see where the car is on a map with walking directions.
+FIND AND LOCK
+See where the car is on a map and walk there. Flash the lights to spot it in a car park, unlock the boot, and slide to lock or unlock.
+
+NO NEED TO OPEN THE APP
+Live Activity and Dynamic Island, Home Screen and Lock Screen widgets, Control Center buttons, Siri and Shortcuts ("Warm up my car with Klar"), and an Apple Watch app with complications.
 
 ALERTS
 Optional notifications when charging finishes, the battery runs low or the car has been left unlocked.
 
-EVERYWHERE YOU ARE
-Home Screen and Lock Screen widgets, Control Center buttons, Siri and Shortcuts, and an Apple Watch app with complications.
-
-YOUR ACCOUNT STAYS YOURS
-Klar signs in with the account you already use in your car brand's app. Your login stays in your iPhone's keychain and is sent only to your car brand's servers. Klar has no servers of its own and collects nothing.
+PRIVATE BY DESIGN
+Your login and PIN stay in your iPhone's Keychain and go only to your car brand's servers. Klar has no servers of its own, no ads and no tracking.
 
 WHAT YOU NEED
-A connected car and its brand's remote-services subscription (for example My Remote). Reading the battery is usually free; climate, locking and finding the car need the subscription. Try everything first with the sample car, no account needed.
+• A connected Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram
+• Its remote-services plan. Reading the battery is often included; climate, locking and finding the car need the plan.
+• The login and PIN from your car brand's app
+Try every feature first with the sample car, no account needed.
 
 Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
 
 ## Keywords (100), no brand names (Apple rejects others' trademarks here)
-`precondition,preheat,cool,ev,electric car,remote,climate,heater,lock,unlock,charge,battery,winter` (95)
+`precondition,cool,ev,electric car,remote,climate,heater,unlock,charge,battery,winter,schedule,timer` (99)
+(Words already in the name or subtitle, like preheat, lock, find and car, are left out: Apple indexes those anyway.)
 
 ## URLs
 - Support URL: `https://klar-car.vercel.app/support.html`
@@ -63,8 +75,13 @@ Klar is an independent app. It is not made by, affiliated with or endorsed by an
 `2026 Mikkel Koster`
 
 ## Screenshots
-`AppStore/screenshots/6.9/`: 1320 × 2868, iPhone 17 Pro Max, the sample car. Apple scales
-these for smaller iPhones; 6.9" is the only size required.
+`AppStore/screenshots/6.9-v2/`: 1320 × 2868 JPEG, no transparency, in this order:
+1 Climate · 2 Schedules · 3 Battery and range · 4 Find and lock · 5 Everywhere · 6 Works with · 7 Private.
+Designed on the "Klar App Store screenshots" canvas. Apple scales 6.9" for smaller iPhones; it's the only size required.
 
 ## What's New in 1.1
-Schedules now run on time. On cars with their own timers, like the Fiat 500e, Klar saves your schedules in the car, so the climate starts even with your phone off. New: one-time schedules, for "ready by 18:00 today".
+Schedules now run on time. On cars with their own timers, like the Fiat 500e, Klar saves your schedules in the car, so the climate starts even with your phone off.
+
+• New: one-time schedules, for "ready by 18:00 today".
+• New: see and turn off any other timer that's on in your car.
+• Fixed: a schedule you switched off could stay in the car.
