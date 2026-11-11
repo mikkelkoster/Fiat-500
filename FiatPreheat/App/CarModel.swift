@@ -362,7 +362,7 @@ final class CarModel {
             defaults.set(try? JSONEncoder().encode(vehicles), forKey: Keys.vehicles)
             if selectedVIN == nil || vehicle == nil { selectedVIN = vehicles.first?.vin }
             guard let vin = selectedVIN else { return }
-            let fresh = try await client.status(vin: vin)
+            let fresh = try await client.status(vin: vin).withoutGlitchedCharge(previous: status)
             status = fresh
             defaults.set(try? JSONEncoder().encode(fresh), forKey: "status.\(vin)")
             statusError = nil

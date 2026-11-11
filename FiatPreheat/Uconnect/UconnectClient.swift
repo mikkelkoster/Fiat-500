@@ -90,6 +90,16 @@ struct VehicleStatus: Sendable, Equatable, Codable {
             isTrunkLocked = trunk == "LOCKED"
         }
     }
+
+    /// Fiat sometimes reports a battery of 0 % beside a perfectly good range (a 500e at 0 % with
+    /// 165 km left, seen 2026-11-11): a blank in its report, not an empty car. Such a reading keeps
+    /// the last real level instead, or none, so it neither shows nor sets off the low-battery alert.
+    func withoutGlitchedCharge(previous: VehicleStatus?) -> VehicleStatus {
+        guard let soc = stateOfCharge, soc < 1, (range ?? 0) > 5 else { return self }
+        var fixed = self
+        fixed.stateOfCharge = previous?.stateOfCharge.flatMap { $0 >= 1 ? $0 : nil }
+        return fixed
+    }
 }
 
 /// One of the car's own trip meters (A, B), as the dashboard shows it.

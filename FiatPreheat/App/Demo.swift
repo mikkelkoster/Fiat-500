@@ -7,6 +7,7 @@ import Foundation
 ///   -preheatDemo                  turn it on
 ///   -demoScreen home|preheating|charging|find|schedule|settings|onboarding   which screen to open on
 ///   -demoSoc 24  -demoName "…"     battery level and car name, for checking layouts
+///   -demoRange 165                 the range, when it shouldn't follow the battery level
 ///   -demoUnlocked YES              the car reports unlocked
 ///   -demoLoading YES               no numbers yet: the gauge shows it's loading
 ///   -demoFuel 64                   a tank too (a plug-in hybrid); with -demoPetrol YES, no battery at all
@@ -41,7 +42,8 @@ enum Demo {
         let soc = UserDefaults.standard.string(forKey: "demoSoc").flatMap(Double.init)
         let petrol = UserDefaults.standard.bool(forKey: "demoPetrol")
         var status = VehicleStatus(stateOfCharge: petrol ? nil : soc ?? (charging ? 76 : 100),
-                                   range: petrol ? nil : soc.map { $0 * 2.6 } ?? (charging ? 198 : 260), rangeUnit: "km",
+                                   range: petrol ? nil : UserDefaults.standard.string(forKey: "demoRange").flatMap(Double.init)
+                                       ?? soc.map { $0 * 2.6 } ?? (charging ? 198 : 260), rangeUnit: "km",
                                    isCharging: petrol ? nil : charging, isPluggedIn: petrol ? nil : true, updatedAt: Date(),
                                    isLocked: !UserDefaults.standard.bool(forKey: "demoUnlocked"))
         status.odometerKm = 23_486

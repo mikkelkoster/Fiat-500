@@ -180,3 +180,32 @@ final class RegionTests: XCTestCase {
         XCTAssertEqual(Brand.fiat.regionsToTry(countryCode: nil).first, .europe)
     }
 }
+
+final class GlitchedChargeTests: XCTestCase {
+    private func status(soc: Double?, range: Double?) -> VehicleStatus {
+        VehicleStatus(stateOfCharge: soc, range: range, rangeUnit: "km", isCharging: false, isPluggedIn: false, updatedAt: Date())
+    }
+
+    func testZeroBesideARangeKeepsTheLastLevel() {
+        let fixed = status(soc: 0, range: 165).withoutGlitchedCharge(previous: status(soc: 72, range: 170))
+        XCTAssertEqual(fixed.stateOfCharge, 72)
+        XCTAssertEqual(fixed.range, 165)
+    }
+
+    func testZeroBesideARangeWithNothingBeforeShowsNoLevel() {
+        XCTAssertNil(status(soc: 0, range: 165).withoutGlitchedCharge(previous: nil).stateOfCharge)
+        XCTAssertNil(status(soc: 0, range: 165).withoutGlitchedCharge(previous: status(soc: 0, range: 160)).stateOfCharge)
+    }
+
+    func testARealEmptyBatteryStays() {
+        XCTAssertEqual(status(soc: 0, range: 0).withoutGlitchedCharge(previous: status(soc: 4, range: 10)).stateOfCharge, 0)
+        XCTAssertEqual(status(soc: 3, range: 8).withoutGlitchedCharge(previous: status(soc: 72, range: 170)).stateOfCharge, 3)
+    }
+
+    @MainActor func testAGlitchDoesNotSetOffTheLowAlert() {
+        UserDefaults.standard.removeObject(forKey: "alertState.lowSent")
+        let fixed = status(soc: 0, range: 165).withoutGlitchedCharge(previous: status(soc: 72, range: 170))
+        CarAlerts.evaluate(fixed, carName: "500e", rangeText: "165 km")
+        XCTAssertFalse(UserDefaults.standard.bool(forKey: "alertState.lowSent"))
+    }
+}
