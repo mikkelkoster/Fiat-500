@@ -55,6 +55,11 @@ final class Unlock {
         #endif
     }
 
+    /// Bought (or the paid app), as opposed to open for another reason (the sample car, a build
+    /// from Xcode). Settings offers the purchase until this is true, so App Review can find it on
+    /// the sample car.
+    var owned: Bool { purchased || paidApp }
+
     func allows(_ command: RemoteCommand) -> Bool {
         isUnlocked || Self.freeCommands.contains(command)
     }

@@ -20,6 +20,8 @@ struct SettingsSheet: View {
             VSheetHeader(eyebrow: "Settings", title: model.carName) { dismiss() }
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
+                    // First, so the purchase (and Restore) is easy to find, on the sample car too.
+                    unlockRow
                     VStack(spacing: 0) {
                         field("Vehicle name", text: $model.carName)
                         Divider().overlay(V.outline).padding(.leading, 18)
@@ -61,7 +63,6 @@ struct SettingsSheet: View {
                     }
                     .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
 
-                    unlockRow
                     liveActivitiesRow
 
                     if model.vehicles.count > 1 {
@@ -196,12 +197,14 @@ struct SettingsSheet: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Klar").font(V.body).foregroundStyle(V.text)
-                Text(unlock.isUnlocked ? "Everything unlocked. Thank you." : "Climate, schedules, locking and trips in CarPlay")
+                Text(unlock.owned ? "Everything unlocked. Thank you."
+                     : Demo.isSample ? "Open on the sample car. Unlock to use it all with your own car."
+                     : "Climate, schedules, locking and trips in CarPlay")
                     .font(V.label).foregroundStyle(V.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if unlock.isUnlocked {
+            if unlock.owned {
                 Text("Unlocked").font(V.body).foregroundStyle(V.positive)
             } else {
                 Button("Unlock") { showUnlock = true }

@@ -75,7 +75,7 @@ struct UnlockSheet: View {
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
         .task { await unlock.loadProduct() }
-        .onChange(of: unlock.isUnlocked) { _, open in
+        .onChange(of: unlock.owned) { _, open in
             if open { Haptics.tap(.medium); dismiss() }
         }
     }
