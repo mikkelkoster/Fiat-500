@@ -10,6 +10,7 @@ struct SettingsSheet: View {
     @State private var confirmSignOut = false
     @State private var showTrips = false
     @State private var showTimerLab = false
+    @State private var showUnlock = false
     @State private var reportState: String?
     @State private var alerts: [CarAlerts.Kind: Bool] = Dictionary(uniqueKeysWithValues: CarAlerts.Kind.allCases.map { ($0, CarAlerts.isOn($0)) })
 
@@ -60,6 +61,7 @@ struct SettingsSheet: View {
                     }
                     .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
 
+                    unlockRow
                     liveActivitiesRow
 
                     if model.vehicles.count > 1 {
@@ -150,6 +152,7 @@ struct SettingsSheet: View {
         .onChange(of: phase) { _, phase in if phase == .active { activitiesOn = LiveActivities.areOn } }
         .sheet(isPresented: $showTrips) { TripsSheet() }
         .sheet(isPresented: $showTimerLab) { CarTimerLab() }
+        .sheet(isPresented: $showUnlock) { UnlockSheet() }
         .confirmationDialog(Demo.isSample ? "Leave the sample car?" : "Sign out of \(model.account?.brand.name ?? "the account")?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button(Demo.isSample ? "Leave" : "Sign out", role: .destructive) { Task { await model.signOut() }; dismiss() }
         }
@@ -185,6 +188,31 @@ struct SettingsSheet: View {
     private func distance(_ km: Double) -> String {
         let value = model.useMiles ? km / 1.609 : km
         return "\(value.formatted(.number.precision(.fractionLength(0)))) \(model.useMiles ? "mi" : "km")"
+    }
+
+    /// The one-time unlock: bought (or the paid app), or the way to it and to Restore purchase.
+    private var unlockRow: some View {
+        let unlock = Unlock.shared
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Klar").font(V.body).foregroundStyle(V.text)
+                Text(unlock.isUnlocked ? "Everything unlocked. Thank you." : "Climate, schedules, locking and trips in CarPlay")
+                    .font(V.label).foregroundStyle(V.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if unlock.isUnlocked {
+                Text("Unlocked").font(V.body).foregroundStyle(V.positive)
+            } else {
+                Button("Unlock") { showUnlock = true }
+                    .font(V.sora(14, .semibold)).foregroundStyle(V.ground)
+                    .padding(.horizontal, 14).frame(height: 36)
+                    .background(Capsule().fill(V.amber))
+            }
+        }
+        .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
+        .frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
     }
 
     /// Live Activities: on, or off with the way to Klar's page in Settings, where the switch is.

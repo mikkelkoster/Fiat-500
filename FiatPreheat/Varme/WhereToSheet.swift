@@ -20,6 +20,7 @@ struct WhereToSheet: View {
     @State private var naming: SavedPlace?
     @State private var nameDraft = ""
     @State private var activitiesOn = LiveActivities.areOn
+    @State private var showUnlock = false
     @AppStorage("navApp") private var navAppRaw = NavApp.apple.rawValue
     @FocusState private var searching: Bool
     private var tracker: TripTracker { .shared }
@@ -40,6 +41,7 @@ struct WhereToSheet: View {
         }
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
+        .sheet(isPresented: $showUnlock) { UnlockSheet() }
         .onAppear {
             if let car = model.location?.coordinate { search.near(car) }
             if let demo = Demo.destination {
@@ -336,6 +338,11 @@ struct WhereToSheet: View {
                     .frame(minHeight: 90)
                 if !activitiesOn { activitiesOff }
                 navAppPicker
+                if !Unlock.shared.isUnlocked {
+                    Text(Unlock.shared.freeTripsLeft > 0 ? "Your first trip in CarPlay is free."
+                         : "Following trips live is part of the one-time unlock.")
+                        .font(V.label).foregroundStyle(V.textMuted)
+                }
                 VButton(title: "Start trip", icon: "navigation-arrow", glass: true) { start(item) }
                 VButton(title: "Change destination", prominent: false, height: 52) { changeDestination() }
             }
@@ -415,6 +422,8 @@ struct WhereToSheet: View {
     }
 
     private func start(_ item: MKMapItem) {
+        guard Unlock.shared.canStartTrip else { showUnlock = true; return }
+        Unlock.shared.tripStarted()
         Haptics.tap(.medium)
         tracker.start(to: item, route: route, model: model)
         navApp.open(item)

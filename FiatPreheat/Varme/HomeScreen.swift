@@ -8,10 +8,12 @@ struct HomeScreen: View {
     @State private var toast: ToastItem?
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
+    /// When the app last went to the background, to start afresh after a long time away.
+    @State private var leftAt: Date?
     /// Which gauge shows, battery or range; kept between launches.
     @AppStorage("gaugePage") private var gaugePage = 0
 
-    enum Sheet: String, Identifiable { case find, schedule, settings, trips, trip; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case find, schedule, settings, trips, trip, unlock; var id: String { rawValue } }
 
     /// The gauge at its natural size, and the header above it.
     private static let gaugeHeight: CGFloat = 200
@@ -59,7 +61,7 @@ struct HomeScreen: View {
                                  pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
                                  busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
                         // The full slide is the confirmation; no question on top of it.
-                        Task { await model.perform(unlock ? .unlock : .lock) }
+                        pro { Task { await model.perform(unlock ? .unlock : .lock) } }
                     }
                     .padding(.horizontal, V.gutter)
                     .padding(.bottom, 8)
@@ -98,12 +100,14 @@ struct HomeScreen: View {
             case .settings: SettingsSheet()
             case .trips: TripsSheet()
             case .trip: WhereToSheet()
+            case .unlock: UnlockSheet()
             }
         }
         .onChange(of: model.commandState) { _, state in show(ToastItem(state, status: model.status)) }
         .onChange(of: model.pendingSheet) { _, which in
             if which == "find" { sheet = .find; model.pendingSheet = nil }
             if which == "trip" { sheet = .trip; model.pendingSheet = nil }
+            if which == "unlock" { sheet = .unlock; model.pendingSheet = nil }
         }
         .task {
             if Demo.isActive {
@@ -113,6 +117,7 @@ struct HomeScreen: View {
                 case "settings": sheet = .settings
                 case "trips": sheet = .trips
                 case "trip": sheet = .trip
+                case "unlock": sheet = .unlock
                 default: break
                 }
                 await model.loadWeather()
@@ -122,7 +127,12 @@ struct HomeScreen: View {
         // so charging creeps up on screen without pulling. These are reads of what the car last
         // reported, not wake-ups, so they don't touch the car or its 12 V battery.
         .task(id: phase) {
-            guard phase == .active, !Demo.isActive else { return }
+            guard phase == .active, !Demo.isActive else {
+                if phase == .background { leftAt = Date() }
+                return
+            }
+            if let leftAt { await model.cameToFront(after: Date().timeIntervalSince(leftAt)) }
+            leftAt = nil
             async let location: () = model.loadLocation()
             await model.refreshStatus()
             await location
@@ -344,7 +354,7 @@ struct HomeScreen: View {
 
     /// Next to Heat cabin while the car is plugged in and not charging.
     private var chargeButton: some View {
-        Button { Task { await model.perform(.chargeNow) } } label: {
+        Button { pro { Task { await model.perform(.chargeNow) } } } label: {
             Group {
                 if isRunning(.chargeNow) { ProgressView().tint(V.positive) } else { PhIcon(name: "lightning", size: 24) }
             }
@@ -361,7 +371,7 @@ struct HomeScreen: View {
     private var preheatButton: some View {
         HeatControl(phase: heatPhase, minutesLeft: model.preheatMinutesLeft,
                     canStart: model.availability(of: .preconditionOn) == .available && !model.isBusy,
-                    start: { Task { await model.startPreheat() } },
+                    start: { pro { Task { await model.startPreheat() } } },
                     stop: { Task { await model.stopPreheat() } })
     }
 
@@ -415,7 +425,7 @@ struct HomeScreen: View {
                 let horn = model.findCommand == .hornLights
                 ActionTile(icon: "sun", title: horn ? "Horn & lights" : "Flash lights", busyTitle: horn ? "Honking…" : "Flashing…",
                            state: tileState(model.findCommand)) {
-                    Task { await model.perform(model.findCommand) }
+                    pro { Task { await model.perform(model.findCommand) } }
                 }
             }
             if offers(.locate) {
@@ -425,6 +435,11 @@ struct HomeScreen: View {
             // Schedules start the heating, so they go where the heating does.
             if offers(.preconditionOn) { scheduleTile }
         }
+    }
+
+    /// Runs a control that needs Klar unlocked, or offers the unlock instead.
+    private func pro(_ action: () -> Void) {
+        if Unlock.shared.isUnlocked { action() } else { sheet = .unlock }
     }
 
     /// A car that doesn't list a command at all doesn't get its button. (One that lists it
@@ -442,13 +457,13 @@ struct HomeScreen: View {
             : unlocked ? .alert : tileState(open)
         return ActionTile(icon: "boot", title: unlocked ? "Unlocked" : open == .liftgateUnlock ? "Liftgate" : "Boot",
                           busyTitle: locking ? "Locking…" : "Unlocking…", state: state) {
-            Task { await model.perform(unlocked ? model.bootLockCommand : open) }
+            pro { Task { await model.perform(unlocked ? model.bootLockCommand : open) } }
         }
         .accessibilityLabel(unlocked ? "Boot unlocked. Lock" : "Unlock boot")
     }
 
     private var scheduleTile: some View {
-        Button { sheet = .schedule } label: {
+        Button { pro { sheet = .schedule } } label: {
             VStack(spacing: 6) {
                 if let next = model.nextSchedule {
                     Text(next.schedule.readyTimeText).font(V.sora(19, .semibold)).tracking(-0.5).foregroundStyle(V.text)
@@ -497,11 +512,23 @@ struct HomeScreen: View {
     private func refresh() async {
         refreshing = true
         Haptics.tap()
-        async let status: () = model.refreshStatus()
-        async let location: () = model.loadLocation()
-        // At least one full turn, so a quick answer still reads as a refresh.
-        async let minimum: () = { try? await Task.sleep(for: .seconds(1)) }()
-        _ = await (status, location, minimum)
+        // The spinner goes after at most 25 s even if Fiat hasn't answered (the numbers still update
+        // when it does): a refresh that never ended used to block every later pull, and the
+        // once-a-minute reads, until Klar was quit.
+        let work = Task {
+            async let status: () = model.refreshStatus()
+            async let location: () = model.loadLocation()
+            // At least one full turn, so a quick answer still reads as a refresh.
+            async let minimum: () = { try? await Task.sleep(for: .seconds(1)) }()
+            _ = await (status, location, minimum)
+        }
+        let limit = Task { try? await Task.sleep(for: .seconds(25)) }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await work.value }
+            group.addTask { await limit.value }
+            await group.next()
+            limit.cancel()
+        }
         refreshing = false
         await model.loadWeather()
         // The numbers are only as new as the car's last report; if that's old, ask the car itself.

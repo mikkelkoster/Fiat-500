@@ -182,7 +182,19 @@ actor UconnectClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieAcceptPolicy = .always
         configuration.timeoutIntervalForRequest = 20
+        // A whole request, start to finish: one that hangs (often one the phone suspended mid-way)
+        // must end, or everything waiting on it waits too.
+        configuration.timeoutIntervalForResource = 40
         return URLSession(configuration: configuration)
+    }
+
+    /// After the app has been away a while: fresh connections, since the old ones may have died
+    /// while the phone had Klar suspended. The sign-in stays; it is checked on the next call.
+    func freshConnections() {
+        session.invalidateAndCancel()
+        session = Self.makeSession()
+        signingIn?.cancel()
+        signingIn = nil
     }
 
     func setAccount(_ account: UconnectAccount?) {
@@ -476,7 +488,7 @@ actor UconnectClient {
         } else {
             let task = Task { try await login() }
             signingIn = task
-            defer { signingIn = nil }
+            defer { if signingIn == task { signingIn = nil } }
             try await task.value
         }
         guard let uid else { throw UconnectError.loginFailed("no account id") }

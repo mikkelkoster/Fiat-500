@@ -9,6 +9,7 @@ struct FindCarSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var camera: MapCameraPosition = .automatic
+    @State private var showUnlock = false
     @State private var address: String?
     @State private var distance: CLLocationDistance?
     @StateObject private var locator = Locator()
@@ -67,7 +68,7 @@ struct FindCarSheet: View {
                 }
                 .disabled(model.location == nil)
                 VButton(title: flashing ? "Flashing…" : "Flash lights", icon: "sun", prominent: false, loading: flashing) {
-                    Task { await model.perform(model.findCommand) }
+                    if Unlock.shared.isUnlocked { Task { await model.perform(model.findCommand) } } else { showUnlock = true }
                 }
                 .disabled(model.isBusy || model.availability(of: model.findCommand) != .available)
             }
@@ -77,6 +78,7 @@ struct FindCarSheet: View {
         }
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
+        .sheet(isPresented: $showUnlock) { UnlockSheet() }
         .task {
             locator.start()
             if let location = model.location { camera = .region(location.region) }

@@ -542,6 +542,13 @@ final class CarModel {
     // MARK: Location
 
     /// Reads where the car last reported itself, without waking it.
+    /// Called when the app comes back to the front: after more than a few minutes away, Fiat is
+    /// asked over new connections, as if Klar had just been opened.
+    func cameToFront(after away: TimeInterval) async {
+        guard away > 5 * 60, !Demo.isActive else { return }
+        await client.freshConnections()
+    }
+
     func loadLocation() async {
         guard hasAccount, !Demo.isActive, let vin = selectedVIN else { return }
         await client.setAccount(account)
@@ -585,6 +592,7 @@ final class CarModel {
     /// then, so a slot changed in the car (or a one-off the car has used) is put right. A slot
     /// Klar has handed back but the car still shows on is checked every time.
     func syncCarTimersIfDue() async {
+        guard Unlock.shared.isUnlocked else { return }
         let dropped = dropPassedOneOffs()
         let releasing = !ownedSlots.subtracting(slotMapping.values).isEmpty
         guard dropped || releasing || Date().timeIntervalSince(carTimersCheckedAt ?? .distantPast) > 3600 else { return }
@@ -763,6 +771,11 @@ final class CarModel {
             commandState = .failed(UconnectError.missingAccount.localizedDescription)
             return commandState
         }
+        // The screens ask for the unlock before they get here; Siri, the Watch, widgets and schedules land here.
+        guard Unlock.shared.allows(command) else {
+            commandState = .failed(Unlock.lockedMessage)
+            return commandState
+        }
         pendingWait?.cancel()
         commandID += 1
         let id = commandID
@@ -857,6 +870,10 @@ final class CarModel {
     /// A widget or the Live Activity opened the app with a command.
     func handle(_ url: URL) {
         guard url.scheme == "varme", hasAccount else { return }
+        if ["preheat", "lock", "unlock"].contains(url.host), !Unlock.shared.isUnlocked {
+            pendingSheet = "unlock"
+            return
+        }
         switch url.host {
         case "preheat": Task { await startPreheat() }
         case "stop": Task { await stopPreheat() }

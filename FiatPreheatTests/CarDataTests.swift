@@ -265,3 +265,23 @@ final class ArrivalEstimateTests: XCTestCase {
         XCTAssertEqual(plan.anchorSoc, 45)
     }
 }
+
+
+@MainActor
+final class UnlockTests: XCTestCase {
+    /// 1.0 and 1.1 (builds 1–4) were sold as paid apps; 1.2 starts at build 10. The sandbox says "1.0".
+    func testPaidAppBuildsKeepEverything() {
+        XCTAssertTrue(Unlock.boughtAsPaidApp(originalAppVersion: "1"))
+        XCTAssertTrue(Unlock.boughtAsPaidApp(originalAppVersion: "4"))
+        XCTAssertTrue(Unlock.boughtAsPaidApp(originalAppVersion: "9"))
+        XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: "10"))
+        XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: "1.0"))
+        XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: ""))
+    }
+
+    func testStoppingAndReadingStayFree() {
+        XCTAssertEqual(Unlock.freeCommands, [.preconditionOff, .deepRefresh, .locate])
+        XCTAssertFalse(Unlock.freeCommands.contains(.preconditionOn))
+        XCTAssertFalse(Unlock.freeCommands.contains(.unlock))
+    }
+}

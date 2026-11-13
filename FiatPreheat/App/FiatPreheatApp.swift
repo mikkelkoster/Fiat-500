@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         WatchLink.shared.activate()
         // A trip iOS interrupted carries on; one that's long over is dropped.
         TripTracker.shared.resume()
+        Unlock.shared.start()
         return true
     }
 }

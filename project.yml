@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "10"
     # Set your Apple developer team here (or in Xcode › Signing & Capabilities).
     DEVELOPMENT_TEAM: YRGB65TR3L
 targets:
@@ -151,3 +151,6 @@ schemes:
         FiatPreheatTests: [test]
     test:
       targets: [FiatPreheatTests]
+    run:
+      # Local App Store for testing the one-time unlock from Xcode (no App Store Connect needed).
+      storeKitConfiguration: Klar.storekit

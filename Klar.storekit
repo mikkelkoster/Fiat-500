@@ -1,0 +1,38 @@
+{
+  "identifier" : "4B1C0F2E",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "7.99",
+      "familyShareable" : true,
+      "internalID" : "6E5D2A71",
+      "localizations" : [
+        {
+          "description" : "Climate, schedules, locking and trips in CarPlay. One payment.",
+          "displayName" : "Unlock Klar",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "dk.koster.varme.unlock",
+      "referenceName" : "Unlock Klar",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "DEU",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
