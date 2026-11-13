@@ -5,6 +5,8 @@ import WeatherKit
 struct SettingsSheet: View {
     @Environment(CarModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @State private var activitiesOn = LiveActivities.areOn
     @State private var confirmSignOut = false
     @State private var showTrips = false
     @State private var showTimerLab = false
@@ -57,6 +59,8 @@ struct SettingsSheet: View {
                         }
                     }
                     .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
+
+                    liveActivitiesRow
 
                     if model.vehicles.count > 1 {
                         VStack(spacing: 0) {
@@ -142,6 +146,8 @@ struct SettingsSheet: View {
         }
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
+        // Back from Settings: Live Activities may have been switched on.
+        .onChange(of: phase) { _, phase in if phase == .active { activitiesOn = LiveActivities.areOn } }
         .sheet(isPresented: $showTrips) { TripsSheet() }
         .sheet(isPresented: $showTimerLab) { CarTimerLab() }
         .confirmationDialog(Demo.isSample ? "Leave the sample car?" : "Sign out of \(model.account?.brand.name ?? "the account")?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -179,6 +185,29 @@ struct SettingsSheet: View {
     private func distance(_ km: Double) -> String {
         let value = model.useMiles ? km / 1.609 : km
         return "\(value.formatted(.number.precision(.fractionLength(0)))) \(model.useMiles ? "mi" : "km")"
+    }
+
+    /// Live Activities: on, or off with the way to Klar's page in Settings, where the switch is.
+    private var liveActivitiesRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Live Activities").font(V.body).foregroundStyle(V.text)
+                Text("Climate and arrival charge on the Lock Screen and in CarPlay").font(V.label).foregroundStyle(V.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if activitiesOn {
+                Text("On").font(V.body).foregroundStyle(V.positive)
+            } else {
+                Button("Turn on") { LiveActivities.openSettings() }
+                    .font(V.sora(14, .semibold)).foregroundStyle(V.ground)
+                    .padding(.horizontal, 14).frame(height: 36)
+                    .background(Capsule().fill(V.amber))
+            }
+        }
+        .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
+        .frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
     }
 
     private func alertBinding(_ kind: CarAlerts.Kind) -> Binding<Bool> {

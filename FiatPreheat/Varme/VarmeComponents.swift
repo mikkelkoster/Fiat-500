@@ -113,6 +113,8 @@ struct VSheetHeader: View {
     let eyebrow: String
     let title: String
     var subtitle: String? = nil
+    /// A round button beside Close, for the sheet's one extra action (a favourite's star).
+    var accessory: AnyView? = nil
     let onClose: () -> Void
 
     var body: some View {
@@ -126,6 +128,7 @@ struct VSheetHeader: View {
                     if let subtitle { Text(subtitle).font(V.label).foregroundStyle(V.textMuted) }
                 }
                 Spacer(minLength: 8)
+                if let accessory { accessory }
                 VCloseButton(action: onClose)
             }
             .padding(.horizontal, V.gutter)

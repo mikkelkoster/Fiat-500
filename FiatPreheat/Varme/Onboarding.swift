@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// First run, in as few steps as it takes: welcome, the brand, sign in (the region is found by
-/// trying), and into the app. Only an account without the remote package sees one more screen,
-/// saying what it needs. The car's name and plate come from the brand and can be edited in Settings.
+/// trying), Live Activities, and into the app. Only an account without the remote package sees one
+/// more screen, saying what it needs. The car's name and plate come from the brand and can be
+/// edited in Settings.
 struct OnboardingFlow: View {
     @Environment(CarModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var activitiesOn = LiveActivities.areOn
     /// Opens on a later step in the demo, for screenshots: -onboardingStep 3
     @State private var step = Demo.isActive ? UserDefaults.standard.integer(forKey: "onboardingStep") : 0
     @State private var brand: Brand = .fiat
@@ -21,10 +24,13 @@ struct OnboardingFlow: View {
             case 0: welcome
             case 1: brandStep
             case 2: signInStep
-            default: packageStep
+            case 3: packageStep
+            default: liveActivitiesStep
             }
         }
         .preferredColorScheme(.dark)
+        // Back from Settings: Live Activities may have been switched on.
+        .onChange(of: phase) { _, phase in if phase == .active { activitiesOn = LiveActivities.areOn } }
         .animation(.easeInOut(duration: 0.25), value: step)
     }
 
@@ -89,7 +95,7 @@ struct OnboardingFlow: View {
     // MARK: Brand
 
     private var brandStep: some View {
-        StepPage(step: 1, eyebrow: "Step 1 of 2", title: "Which car do you drive?", body: "Klar signs in with the account you already use in your car brand's app.") {
+        StepPage(step: 1, eyebrow: "Step 1 of 3", title: "Which car do you drive?", body: "Klar signs in with the account you already use in your car brand's app.") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(Brand.allCases) { b in
                     Button {
@@ -113,7 +119,7 @@ struct OnboardingFlow: View {
     // MARK: Sign in
 
     private var signInStep: some View {
-        StepPage(step: 2, eyebrow: "Step 2 of 2", title: "Sign in to \(brand.name)",
+        StepPage(step: 2, eyebrow: "Step 2 of 3", title: "Sign in to \(brand.name)",
                  body: "Klar reaches your car through your \(brand.name) account. Use the same login and PIN as the \(brand.name) app.") {
             // What it needs, said before anyone signs in: the brand's own remote subscription.
             HStack(alignment: .top, spacing: 12) {
@@ -150,7 +156,7 @@ struct OnboardingFlow: View {
             try await model.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password, pin: pin, brand: brand)
             Haptics.notify(.success)
             // Everything works: straight in. Something needs the remote package: say so first.
-            if model.availability(of: .preconditionOn) == .needsSubscription { step = 3 } else { model.finishOnboarding() }
+            if model.availability(of: .preconditionOn) == .needsSubscription { step = 3 } else { step = 4 }
         } catch {
             Haptics.notify(.error)
             self.error = error.localizedDescription
@@ -171,10 +177,81 @@ struct OnboardingFlow: View {
             .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.surface))
             .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
         } footer: {
-            VButton(title: "Continue") { model.finishOnboarding() }
+            VButton(title: "Continue") { step = 4 }
             Text("Added it? Pull down on the home screen to refresh.")
                 .font(V.label).foregroundStyle(V.textMuted).multilineTextAlignment(.center)
         }
+    }
+}
+
+extension OnboardingFlow {
+    // MARK: Live Activities
+
+    /// The climate countdown and the arrival charge live on the Lock Screen and in CarPlay, and
+    /// only if Live Activities are on for Klar. iOS also asks, the first time one shows, whether to
+    /// keep them: say so now, so the answer is Allow.
+    var liveActivitiesStep: some View {
+        StepPage(step: 3, eyebrow: "Step 3 of 3", title: "See it without opening Klar",
+                 body: "The climate countdown and the charge you'll arrive with show on the Lock Screen, in the Dynamic Island and in CarPlay beside the map.") {
+            LiveActivityPreview()
+            HStack(alignment: .top, spacing: 12) {
+                Circle().fill(V.raised).frame(width: 36, height: 36)
+                    .overlay(PhIcon(name: activitiesOn ? "check" : "lock", size: 18).foregroundStyle(activitiesOn ? V.positive : V.amber))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(activitiesOn ? "Live Activities are on" : "Live Activities are off for Klar").font(V.body).foregroundStyle(V.text)
+                    Text(activitiesOn
+                         ? "When iOS asks whether to keep Klar's Live Activities, choose Allow."
+                         : "Turn on Live Activities on Klar's page in Settings, then come back.")
+                        .font(V.label).foregroundStyle(V.textMuted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.surface))
+            .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+        } footer: {
+            if activitiesOn {
+                VButton(title: "Continue") { model.finishOnboarding() }
+            } else {
+                VButton(title: "Open Settings") { LiveActivities.openSettings() }
+                VButton(title: "Not now", prominent: false) { model.finishOnboarding() }
+            }
+        }
+    }
+}
+
+/// What a Live Activity looks like on the Lock Screen: the arrival charge on a trip.
+private struct LiveActivityPreview: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                HStack(spacing: 10) {
+                    Circle().fill(V.amber.opacity(0.18)).frame(width: 32, height: 32)
+                        .overlay(PhIcon(name: "navigation-arrow", size: 17).foregroundStyle(V.amber))
+                    Text("To Odense").font(V.sora(14, .semibold)).foregroundStyle(V.text)
+                }
+                Spacer()
+                Text("Klar").font(V.sora(12)).foregroundStyle(V.textMuted)
+            }
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Arrive with about").font(V.sora(13)).foregroundStyle(V.textMuted)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("29").font(V.sora(44, .ultraLight)).tracking(-2).foregroundStyle(V.amber)
+                        Text("%").font(V.sora(16)).foregroundStyle(V.textMuted)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("118 km").font(V.sora(17, .semibold)).foregroundStyle(V.text)
+                    Text("to go").font(V.sora(12)).foregroundStyle(V.textMuted)
+                }
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.ultraThinMaterial))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Example: arrive in Odense with about 29 percent")
     }
 }
 
@@ -196,7 +273,7 @@ private struct StepPage<Content: View, Footer: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                ForEach(1...2, id: \.self) { i in Capsule().fill(i <= step ? V.text : V.raised).frame(height: 4) }
+                ForEach(1...3, id: \.self) { i in Capsule().fill(i <= step ? V.text : V.raised).frame(height: 4) }
             }
             .padding(.bottom, 22)
             Text(eyebrow).eyebrowStyle()

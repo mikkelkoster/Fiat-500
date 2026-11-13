@@ -5,6 +5,18 @@ import MapKit
 import Observation
 import UIKit
 
+// MARK: - Live Activities on or off
+
+/// Whether iOS lets Klar show Live Activities (the climate countdown, the arrival charge), and the
+/// way to its switch: Klar's own page in Settings, where Live Activities is one of the switches.
+enum LiveActivities {
+    static var areOn: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    @MainActor static func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    }
+}
+
 // MARK: - The arithmetic
 
 /// The charge the car should arrive with: a best guess and a band around it, in percent.
@@ -70,6 +82,8 @@ struct TripPlan: Codable, Equatable {
     var anchorDrivenKm: Double = 0
     /// Driven since the start, from the phone's position.
     var drivenKm: Double = 0
+    /// What was left at the last count, so a trip iOS interrupted shows its number straight away.
+    var remainingKm: Double?
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 
@@ -179,6 +193,8 @@ final class TripTracker: NSObject {
         guard Date().timeIntervalSince(saved.startedAt) < 12 * 3600 else { end(); return }
         plan = saved
         lastCarRead = Date()
+        remainingKm = saved.remainingKm
+        recompute()
         follow()
     }
 
@@ -268,7 +284,11 @@ final class TripTracker: NSObject {
     }
 
     private func recompute() {
-        guard let plan else { return }
+        guard var plan else { return }
+        if plan.remainingKm != remainingKm, let remainingKm {
+            plan.remainingKm = remainingKm
+            self.plan = plan
+        }
         estimate = plan.estimate(remainingKm: remainingKm ?? 0)
         pushActivity()
     }
