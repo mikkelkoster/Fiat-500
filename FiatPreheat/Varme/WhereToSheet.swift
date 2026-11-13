@@ -166,6 +166,10 @@ struct WhereToSheet: View {
             do {
                 route = try await MKDirections(request: request).calculate().routes.first
                 if route == nil { routeError = "Apple Maps has no driving route there." }
+                // Screenshots and checks: -demoStartTrip YES starts it as if tapped (no maps app opens).
+                if route != nil, Demo.isActive, UserDefaults.standard.bool(forKey: "demoStartTrip") {
+                    tracker.start(to: item, route: route, model: model)
+                }
             } catch {
                 routeError = "Apple Maps has no driving route there."
             }
@@ -292,6 +296,9 @@ struct WhereToSheet: View {
             VButton(title: "Open in \(navApp.name)", icon: "navigation-arrow") {
                 navApp.open(MKMapItem(placemark: MKPlacemark(coordinate: plan.coordinate)), name: plan.name)
             }
+        }
+        if let problem = tracker.activityProblem {
+            Text(problem).font(V.label).foregroundStyle(V.danger).fixedSize(horizontal: false, vertical: true)
         }
         VButton(title: "End trip", prominent: false) { tracker.end(); dismiss() }
     }

@@ -297,12 +297,40 @@ final class TripTracker: NSObject {
     }
 
     private func startActivity(model: CarModel) {
+        guard let plan, let state = contentState() else { return }
         // The widget offers the trip's activity from iOS 18 (with CarPlay's small size).
-        guard #available(iOS 18.0, *), let plan, let state = contentState(), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard #available(iOS 18.0, *) else { return note("Needs iOS 18 or later") }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            return note("Live Activities are off for Klar. Turn them on in Settings › Apps › Klar.")
+        }
         let attributes = ArrivalActivityAttributes(destination: plan.name, carName: model.carName, useMiles: model.useMiles)
-        _ = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil), pushType: nil)
+        do {
+            let activity = try Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil), pushType: nil)
+            activityProblem = nil
+            log("started \(activity.id) state \(activity.activityState) of \(Activity<ArrivalActivityAttributes>.activities.count)")
+        } catch {
+            note("Couldn't show it on the Lock Screen: \(error.localizedDescription)")
+            log("request failed: \(error)")
+        }
         lastPushed = (state, Date())
     }
+
+    /// Why the Live Activity didn't start, said on the trip sheet rather than kept quiet.
+    private(set) var activityProblem: String?
+
+    private func note(_ problem: String) {
+        activityProblem = problem
+        log(problem)
+    }
+
+    /// The last few things that happened to the trip's Live Activity, for working out a problem.
+    private func log(_ line: String) {
+        let stamp = Date().formatted(date: .omitted, time: .standard)
+        var lines = UserDefaults.standard.stringArray(forKey: "tripActivityLog") ?? []
+        lines.append("\(stamp) \(line)")
+        UserDefaults.standard.set(Array(lines.suffix(30)), forKey: "tripActivityLog")
+    }
+
 
     /// When the percent changes, or the distance has moved on for a minute.
     private func pushActivity() {
@@ -310,7 +338,9 @@ final class TripTracker: NSObject {
         if let last = lastPushed, last.state.arrival == state.arrival, last.state.low == state.low, last.state.high == state.high,
            last.state.arrived == state.arrived, Date().timeIntervalSince(last.at) < 60 { return }
         lastPushed = (state, Date())
-        for activity in Activity<ArrivalActivityAttributes>.activities {
+        let running = Activity<ArrivalActivityAttributes>.activities
+        if running.isEmpty { log("update with no activity running: \(state.arrival) %") }
+        for activity in running {
             Task { await activity.update(.init(state: state, staleDate: nil)) }
         }
     }
