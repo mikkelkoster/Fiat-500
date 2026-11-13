@@ -15,6 +15,7 @@ struct WhereToSheet: View {
     @State private var routing = false
     @State private var routeError: String?
     @State private var favorites = SavedPlaces.favorites.load()
+    @State private var recents = SavedPlaces.recents.load()
     /// The favourite being named (new) or renamed, and the name typed so far.
     @State private var naming: SavedPlace?
     @State private var nameDraft = ""
@@ -154,24 +155,15 @@ struct WhereToSheet: View {
         let id: Int
         let title: String
         let subtitle: String
-        var favorite: SavedPlace? = nil
         let pick: () -> Void
     }
 
     @ViewBuilder private var suggestions: some View {
         if query.isEmpty {
-            let recents = SavedPlaces.recents.load().filter { recent in !favorites.contains { $0.isSamePlace(as: recent) } }
-            if !favorites.isEmpty {
-                section("Favourites", rows: favorites.enumerated().map { i, place in
-                    Row(id: i, title: place.name, subtitle: place.subtitle, favorite: place) { choose(place.mapItem) }
-                })
-            }
-            if !recents.isEmpty {
-                section("Recent", rows: recents.enumerated().map { i, place in
-                    Row(id: i, title: place.name, subtitle: place.subtitle) { choose(place.mapItem) }
-                })
-            }
-            if favorites.isEmpty, recents.isEmpty {
+            let recentOnly = recents.filter { recent in !favorites.contains { $0.isSamePlace(as: recent) } }
+            if !favorites.isEmpty { placesList("Favourites", places: favorites, favorite: true) }
+            if !recentOnly.isEmpty { placesList("Recent", places: recentOnly, favorite: false) }
+            if favorites.isEmpty, recentOnly.isEmpty {
                 Text("See how much charge you'll have when you get there. Klar works it out from your car's own range, and keeps it up to date on the Lock Screen and in CarPlay while you drive.")
                     .font(V.body).foregroundStyle(V.textMuted).padding(.top, 4)
             }
@@ -198,14 +190,7 @@ struct WhereToSheet: View {
     private func suggestionButton(_ row: Row) -> some View {
         Button(action: row.pick) {
             HStack(spacing: 14) {
-                Group {
-                    if row.favorite != nil {
-                        Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(V.amber)
-                    } else {
-                        PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted)
-                    }
-                }
-                .frame(width: 22)
+                PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(V.body).foregroundStyle(V.text).lineLimit(1)
                     if !row.subtitle.isEmpty {
@@ -218,15 +203,85 @@ struct WhereToSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            if let place = row.favorite {
-                Button { nameDraft = place.name; naming = place } label: { Label("Rename", systemImage: "pencil") }
-                Button(role: .destructive) {
-                    favorites.removeAll { $0 == place }
+    }
+
+    /// Favourites in the owner's order (hold one and drag it to move it) or the recent places,
+    /// newest first. Swipe one left: a favourite to rename or remove it, a recent place to remove
+    /// it or make it a favourite. A list for that, sized to its rows so the page scrolls as one.
+    private func placesList(_ heading: String, places: [SavedPlace], favorite: Bool) -> some View {
+        let rowHeight: CGFloat = 64
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(heading).eyebrowStyle().padding(.top, 6)
+            List {
+                ForEach(places, id: \.self) { place in
+                    placeRow(place, favorite: favorite)
+                        .frame(height: rowHeight)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(V.raised)
+                        .listRowSeparatorTint(V.outline)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 50 }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: !favorite) {
+                            if favorite {
+                                Button(role: .destructive) { removeFavorite(place) } label: { Label("Remove", systemImage: "star.slash") }
+                                Button { nameDraft = place.name; naming = place } label: { Label("Rename", systemImage: "pencil") }
+                                    .tint(V.outline)
+                            } else {
+                                Button(role: .destructive) { removeRecent(place) } label: { Label("Remove", systemImage: "trash") }
+                                Button { nameDraft = place.name; naming = place } label: { Label("Favourite", systemImage: "star") }
+                                    .tint(V.amber)
+                            }
+                        }
+                }
+                .onMove(perform: favorite ? { from, to in
+                    favorites.move(fromOffsets: from, toOffset: to)
                     SavedPlaces.favorites.save(favorites)
-                } label: { Label("Remove from favourites", systemImage: "star.slash") }
+                    Haptics.select()
+                } : nil)
             }
+            .listStyle(.plain)
+            .scrollDisabled(true)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, rowHeight)
+            .frame(height: rowHeight * CGFloat(places.count))
+            .clipShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
         }
+    }
+
+    private func placeRow(_ place: SavedPlace, favorite: Bool) -> some View {
+        HStack(spacing: 14) {
+            Group {
+                if favorite {
+                    Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(V.amber)
+                } else {
+                    PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted)
+                }
+            }
+            .frame(width: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place.name).font(V.body).foregroundStyle(V.text).lineLimit(1)
+                if !place.subtitle.isEmpty {
+                    Text(place.subtitle).font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { choose(place.mapItem) }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: favorite ? "Rename" : "Save as favourite") { nameDraft = place.name; naming = place }
+        .accessibilityAction(named: "Remove") { favorite ? removeFavorite(place) : removeRecent(place) }
+    }
+
+    private func removeRecent(_ place: SavedPlace) {
+        recents.removeAll { $0.isSamePlace(as: place) }
+        SavedPlaces.recents.save(recents)
+    }
+
+    private func removeFavorite(_ place: SavedPlace) {
+        favorites.removeAll { $0 == place }
+        SavedPlaces.favorites.save(favorites)
     }
 
     private func pick(_ completion: MKLocalSearchCompletion) {
@@ -245,6 +300,7 @@ struct WhereToSheet: View {
         routeError = nil
         routing = true
         SavedPlaces.recents.add(SavedPlace(item))
+        recents = SavedPlaces.recents.load()
         Task {
             let request = MKDirections.Request()
             // From the car, where it's parked: the trip starts there, wherever the phone is now.
