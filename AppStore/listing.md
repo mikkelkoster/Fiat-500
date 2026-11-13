@@ -146,13 +146,10 @@ Your login and PIN stay in your iPhone's Keychain and go only to your car brand'
 
 WHAT YOU NEED
 • A connected Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram
-• An active My Remote or Uconnect Services subscription from your car brand (paid, bought from the brand, not from Klar; Fiat My Remote is €3.90 a month in Denmark). Climate, schedules, locking and finding the car need it; reading the battery often works without.
+• An active My Remote or Uconnect Services subscription, bought from your car brand. Climate, schedules, locking and finding the car need it; reading the battery often works without.
 • The login and PIN from your car brand's app
 • For the arrival charge in CarPlay: iOS 26 and a car with CarPlay
 
-WHAT IT COSTS
-• Klar: free to try. One payment unlocks everything, shared with your family. No subscription.
-• Your car brand: My Remote or Uconnect Services is the brand's own subscription (for example €3.90 a month for Fiat in Denmark).
 Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
 
 ## Subtitle (30), worth considering
@@ -165,8 +162,11 @@ Swap `winter` for `trip`: `precondition,cool,ev,electric car,remote,climate,heat
 ## What's New in 1.2
 See the charge you'll arrive with. Pick a place and Klar works it out from your car's own range. Start the trip and the number stays beside the map in CarPlay and on the Lock Screen, updating as you drive.
 
+Klar is now free to try. One payment unlocks climate, schedules, locking and every trip, with no subscription, and Family Sharing covers everyone who drives the car. If you bought Klar before, everything stays unlocked.
+
 • New: favourite places, in your own order.
 • New: open the route in Apple Maps, Google Maps or Waze.
+• Better: "charging finished" arrives sooner, and pull to refresh can no longer get stuck.
 • Fixed: a 0 % battery reading from the car no longer shows, or sets off the low-battery alert.
 
 ## App Review notes (1.2)
