@@ -71,7 +71,7 @@ struct CarHero: View {
 
             }
             .padding(.horizontal, V.gutter)
-            .padding(.top, 54)
+            .padding(.top, 34)
 
         }
         .frame(height: height)

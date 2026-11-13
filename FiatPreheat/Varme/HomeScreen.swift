@@ -17,16 +17,18 @@ struct HomeScreen: View {
 
     /// The gauge at its natural size, and the header above it.
     private static let gaugeHeight: CGFloat = 200
-    private static let heroHeight: CGFloat = 196
+    private static let heroHeight: CGFloat = 176
+    /// The light behind the name reaches a little further down than the header itself.
+    private static let lightHeight: CGFloat = 196
 
     /// Everything but the gauge: the header, the facts row and the weather credit, Where to,
     /// Climate, the action row, the slider, the gaps and a little air above the home indicator.
-    private static let aroundGauge: CGFloat = heroHeight + 20 + 16 + 48 + 60 + 78 + 60 + V.cardGap * 7 + 8
+    private static let aroundGauge: CGFloat = heroHeight + 22 + 16 + 48 + 60 + 78 + 60 + V.cardGap * 7 + 8
 
-    /// The gauge grows into the room the screen has, up to 45 % larger; smaller iPhones get it
+    /// The gauge grows into the room the screen has, up to 60 % larger; smaller iPhones get it
     /// a little smaller than natural rather than pushing the slider off the screen.
     private static func gaugeScale(screenHeight: CGFloat) -> CGFloat {
-        min(1.45, max(0.85, (screenHeight - aroundGauge - 16) / (gaugeHeight + 5)))
+        min(1.6, max(0.85, (screenHeight - aroundGauge - 16) / (gaugeHeight + 5)))
     }
 
     /// How far to pull before letting go refreshes.
@@ -37,7 +39,7 @@ struct HomeScreen: View {
             V.ground.ignoresSafeArea()
             // The light behind the name stays where it is; only the page moves when pulled.
             CarHero.light
-                .frame(height: Self.heroHeight)
+                .frame(height: Self.lightHeight)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
@@ -273,8 +275,8 @@ struct HomeScreen: View {
             HStack(spacing: 18) {
                 ForEach(items.indices, id: \.self) { i in
                     HStack(spacing: 5) {
-                        PhIcon(name: items[i].icon, size: 14)
-                        Text(items[i].text).font(V.label).lineLimit(1)
+                        PhIcon(name: items[i].icon, size: 16)
+                        Text(items[i].text).font(V.sora(15)).lineLimit(1)
                     }
                     .foregroundStyle(items[i].color)
                 }
