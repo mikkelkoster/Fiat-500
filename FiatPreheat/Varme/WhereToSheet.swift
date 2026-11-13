@@ -66,7 +66,8 @@ struct WhereToSheet: View {
         .alert(naming.map { favorites.contains($0) } == true ? "Rename favourite" : "Save as favourite",
                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Name", text: $nameDraft)
-            Button("Save") { saveFavorite() }
+            // The default action: iOS shows it as the alert's main button, and Return saves.
+            Button("Save") { saveFavorite() }.keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) { naming = nil }
         }
     }
