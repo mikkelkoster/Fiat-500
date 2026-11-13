@@ -17,7 +17,7 @@ struct UnlockSheet: View {
             VSheetHeader(eyebrow: "One-time purchase", title: "Unlock Klar") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Pay once and keep it. No subscription from Klar.")
+                    Text("Pay once and keep it. No subscription from Klar, and with Family Sharing everyone in the family can use it.")
                         .font(V.body).foregroundStyle(V.textMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 0) {

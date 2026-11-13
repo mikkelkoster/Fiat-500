@@ -103,7 +103,7 @@ lights, the boot, charge now, following trips. Anyone who bought 1.0 or 1.1 has 
 Change the app's price to Free on the day 1.2 goes live (release 1.2 manually), not before.
 
 ## Promotional text (170)
-New: see the charge you'll arrive with, right beside the map in CarPlay. Pick a place, drive, and Klar keeps the number up to date. (131)
+New: the charge you'll arrive with, right beside the map in CarPlay. Free to try, one payment for the whole family, no subscription. (128)
 
 ## Description (4000)
 Get in. It's already warm. And you know what you'll arrive with.
@@ -116,7 +116,9 @@ Klar works only with an active remote-services plan from your car brand: My Remo
 Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. Not sure if your car is ready? Klar is free to download: sign in and see your own car's battery, range and arrival charge first, or try every feature with the sample car, no account needed.
 
 FREE TO TRY, ONE PAYMENT TO UNLOCK
-The free version shows the battery and range, where the car is, past trips, widgets and alerts, plans trips with the arrival charge, and follows your first trip live in CarPlay. One purchase unlocks climate, schedules, locking, lights and following every trip. No subscription from Klar. If you bought Klar before, everything is already yours.
+The free version shows the battery and range, where the car is, past trips, widgets and alerts, plans trips with the arrival charge, and follows your first trip live in CarPlay. One purchase unlocks climate, schedules, locking, lights and following every trip. No subscription from Klar.
+
+One purchase covers the whole family: with Family Sharing, everyone who drives the car can use Klar on their own iPhone at no extra cost. If you bought Klar before, everything is already yours.
 
 CHARGE ON ARRIVAL (NEW)
 Pick where you're going and see the charge you'll arrive with, worked out from your car's own range. Start the trip and the number sits right beside the map in CarPlay, on the Lock Screen and in the Dynamic Island, updating as you drive. Navigate with Apple Maps, Google Maps or Waze, and keep your usual places as favourites.
@@ -147,6 +149,10 @@ WHAT YOU NEED
 • An active My Remote or Uconnect Services subscription from your car brand (paid, bought from the brand, not from Klar; Fiat My Remote is €3.90 a month in Denmark). Climate, schedules, locking and finding the car need it; reading the battery often works without.
 • The login and PIN from your car brand's app
 • For the arrival charge in CarPlay: iOS 26 and a car with CarPlay
+
+WHAT IT COSTS
+• Klar: free to try. One payment unlocks everything, shared with your family. No subscription.
+• Your car brand: My Remote or Uconnect Services is the brand's own subscription (for example €3.90 a month for Fiat in Denmark).
 Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
 
 ## Subtitle (30), worth considering

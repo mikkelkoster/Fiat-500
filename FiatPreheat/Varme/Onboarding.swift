@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// First run, in as few steps as it takes: welcome, the brand, sign in (the region is found by
+/// First run, in as few steps as it takes: welcome, the brand, what it costs, sign in (the region is found by
 /// trying), Live Activities, and into the app. Only an account without the remote package sees one
 /// more screen, saying what it needs. The car's name and plate come from the brand and can be
 /// edited in Settings.
@@ -8,7 +8,7 @@ struct OnboardingFlow: View {
     @Environment(CarModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var activitiesOn = LiveActivities.areOn
-    /// Opens on a later step in the demo, for screenshots: -onboardingStep 3
+    /// Opens on a later step in the demo, for screenshots: -onboardingStep 2
     @State private var step = Demo.isActive ? UserDefaults.standard.integer(forKey: "onboardingStep") : 0
     @State private var brand: Brand = .fiat
     @State private var email = ""
@@ -23,8 +23,9 @@ struct OnboardingFlow: View {
             switch step {
             case 0: welcome
             case 1: brandStep
-            case 2: signInStep
-            case 3: packageStep
+            case 2: costStep
+            case 3: signInStep
+            case 4: packageStep
             default: liveActivitiesStep
             }
         }
@@ -56,6 +57,11 @@ struct OnboardingFlow: View {
                 VButton(title: "Get started") { step = 1 }
                 // No car on hand (or App Review): the whole app on a made-up car.
                 VButton(title: "Try with a sample car", prominent: false) { model.startSampleCar() }
+                // How it's paid for, before anyone starts: the full story is on the next step.
+                Text("Free to try · one payment, no subscription · for the whole family")
+                    .font(V.label).foregroundStyle(V.textMuted)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
             VStack(spacing: 10) {
                 Text("Works with").eyebrowStyle()
@@ -95,7 +101,7 @@ struct OnboardingFlow: View {
     // MARK: Brand
 
     private var brandStep: some View {
-        StepPage(step: 1, eyebrow: "Step 1 of 3", title: "Which car do you drive?", body: "Klar signs in with the account you already use in your car brand's app.") {
+        StepPage(step: 1, eyebrow: "Step 1 of 4", title: "Which car do you drive?", body: "Klar signs in with the account you already use in your car brand's app.") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(Brand.allCases) { b in
                     Button {
@@ -116,10 +122,23 @@ struct OnboardingFlow: View {
         }
     }
 
+    // MARK: What it costs
+
+    /// Said before signing in: Klar is free to try, one payment unlocks the rest for the whole family,
+    /// and the car brand's own remote subscription is separate.
+    private var costStep: some View {
+        StepPage(step: 2, eyebrow: "Step 2 of 4", title: "What it costs",
+                 body: "Try Klar with your own car first. Pay once only if you want the rest.") {
+            PaymentCard(brand: brand)
+        } footer: {
+            VButton(title: "Continue") { step = 3 }
+        }
+    }
+
     // MARK: Sign in
 
     private var signInStep: some View {
-        StepPage(step: 2, eyebrow: "Step 2 of 3", title: "Sign in to \(brand.name)",
+        StepPage(step: 3, eyebrow: "Step 3 of 4", title: "Sign in to \(brand.name)",
                  body: "Klar reaches your car through your \(brand.name) account. Use the same login and PIN as the \(brand.name) app.") {
             // What it needs, said before anyone signs in: the brand's own remote subscription.
             HStack(alignment: .top, spacing: 12) {
@@ -156,7 +175,7 @@ struct OnboardingFlow: View {
             try await model.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password, pin: pin, brand: brand)
             Haptics.notify(.success)
             // Everything works: straight in. Something needs the remote package: say so first.
-            if model.availability(of: .preconditionOn) == .needsSubscription { step = 3 } else { step = 4 }
+            if model.availability(of: .preconditionOn) == .needsSubscription { step = 4 } else { step = 5 }
         } catch {
             Haptics.notify(.error)
             self.error = error.localizedDescription
@@ -167,7 +186,7 @@ struct OnboardingFlow: View {
 
     private var packageStep: some View {
         let package = brand.remotePackageName
-        return StepPage(step: 2, eyebrow: "Signed in", title: "\(package) isn't active",
+        return StepPage(step: 3, eyebrow: "Signed in", title: "\(package) isn't active",
                         body: "You can see the battery and range now. Add \(package) in the \(brand.name) app to do the rest.") {
             VStack(spacing: 0) {
                 PackageRow(ok: true, title: "Battery and range", detail: "Ready now")
@@ -177,7 +196,7 @@ struct OnboardingFlow: View {
             .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.surface))
             .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
         } footer: {
-            VButton(title: "Continue") { step = 4 }
+            VButton(title: "Continue") { step = 5 }
             Text("Added it? Pull down on the home screen to refresh.")
                 .font(V.label).foregroundStyle(V.textMuted).multilineTextAlignment(.center)
         }
@@ -191,7 +210,7 @@ extension OnboardingFlow {
     /// only if Live Activities are on for Klar. iOS also asks, the first time one shows, whether to
     /// keep them: say so now, so the answer is Allow.
     var liveActivitiesStep: some View {
-        StepPage(step: 3, eyebrow: "Step 3 of 3", title: "See it without opening Klar",
+        StepPage(step: 4, eyebrow: "Step 4 of 4", title: "See it without opening Klar",
                  body: "The climate countdown and the charge you'll arrive with show on the Lock Screen, in the Dynamic Island and in CarPlay beside the map.") {
             LiveActivityPreview()
             HStack(alignment: .top, spacing: 12) {
@@ -273,7 +292,7 @@ private struct StepPage<Content: View, Footer: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                ForEach(1...3, id: \.self) { i in Capsule().fill(i <= step ? V.text : V.raised).frame(height: 4) }
+                ForEach(1...4, id: \.self) { i in Capsule().fill(i <= step ? V.text : V.raised).frame(height: 4) }
             }
             .padding(.bottom, 22)
             Text(eyebrow).eyebrowStyle()
@@ -309,6 +328,40 @@ struct FormField: View {
         .background(Color.clear.contentShape(Rectangle()).onTapGesture { focused = true })
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(V.surface))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+    }
+}
+
+/// What Klar costs and what the car brand charges for, said plainly before signing in.
+private struct PaymentCard: View {
+    let brand: Brand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            row(icon: "check", color: V.positive, title: "Klar is free to try",
+                detail: "See your own car's battery, range and arrival charge first.")
+            row(icon: "lock-open", color: V.amber, title: "One payment unlocks the rest",
+                detail: "Climate, schedules, locking and trips in CarPlay. No subscription from Klar.")
+            row(icon: "car", color: V.text, title: "One purchase, the whole family",
+                detail: "With Family Sharing, everyone who drives the car can use Klar at no extra cost.")
+            row(icon: "arrows-clockwise", color: V.textMuted, title: "\(brand.remotePackageName) is \(brand.name)'s subscription",
+                detail: "Needed to control the car remotely. Bought from \(brand.name), not from Klar.")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.surface))
+        .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+        .padding(.top, 6)
+    }
+
+    private func row(icon: String, color: Color, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            PhIcon(name: icon, size: 18).foregroundStyle(color).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(V.body).foregroundStyle(V.text)
+                Text(detail).font(V.label).foregroundStyle(V.textMuted).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
