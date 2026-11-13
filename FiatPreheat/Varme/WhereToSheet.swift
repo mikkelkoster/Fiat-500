@@ -68,8 +68,6 @@ struct WhereToSheet: View {
             TextField("Name", text: $nameDraft)
             Button("Save") { saveFavorite() }
             Button("Cancel", role: .cancel) { naming = nil }
-        } message: {
-            Text("Home, Work, the cabin… whatever you'll look for.")
         }
     }
 
