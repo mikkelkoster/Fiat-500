@@ -103,7 +103,7 @@ lights, the boot, charge now, following trips. Anyone who bought 1.0 or 1.1 has 
 Change the app's price to Free on the day 1.2 goes live (release 1.2 manually), not before.
 
 ## Promotional text (170)
-New: the charge you'll arrive with, right beside the map in CarPlay. Free to try, one payment for the whole family, no subscription. (128)
+New: the charge you'll arrive with, right beside the map in CarPlay. Free to try, one payment for the whole family, no subscription. (132)
 
 ## Description (4000)
 Get in. It's already warm. And you know what you'll arrive with.
