@@ -85,3 +85,75 @@ Schedules now run on time. On cars with their own timers, like the Fiat 500e, Kl
 • New: one-time schedules, for "ready by 18:00 today".
 • New: see and turn off any other timer that's on in your car.
 • Fixed: a schedule you switched off could stay in the car.
+
+---
+
+# Version 1.2: Charge on arrival
+
+Lead with it: the arrival charge beside the map in CarPlay is the strongest new reason to buy.
+Paste these when 1.2 is submitted (not before: the promotional text shows at once, and 1.1 doesn't
+have the feature). Screenshot: frame 8 on the canvas, moved to position 2.
+
+## Promotional text (170)
+New: see the charge you'll arrive with, right beside the map in CarPlay. Pick a place, drive, and Klar keeps the number up to date. (131)
+
+## Description (4000)
+Get in. It's already warm. And you know what you'll arrive with.
+
+Klar is a calm, quick remote for your connected car. Warm or cool the cabin, see the charge you'll arrive with, check the battery, find where you parked and lock up, from your iPhone, the Lock Screen, CarPlay, Apple Watch or Siri.
+
+WORKS WITH YOUR CAR BRAND'S APP
+Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. It is an add-on to your car brand's own app: you sign in with the same account, and Klar uses your car's remote-services plan (for example My Remote or Uconnect).
+
+CHARGE ON ARRIVAL (NEW)
+Pick where you're going and see the charge you'll arrive with, worked out from your car's own range. Start the trip and the number sits right beside the map in CarPlay, on the Lock Screen and in the Dynamic Island, updating as you drive. Navigate with Apple Maps, Google Maps or Waze, and keep your usual places as favourites.
+
+CLIMATE
+One tap warms or cools the car to the temperature last set inside it. A live countdown shows on the Lock Screen and in the Dynamic Island, and the temperature outside the car is right there to help you decide. Stop it any time.
+
+SCHEDULES
+Set "ready by 07:30 on weekdays", or just once for tonight at 18:00. On cars with their own timers, like the Fiat 500e, Klar saves the schedule in the car itself, so it runs on time even with your phone off. Other cars get a reminder to tap Start.
+
+BATTERY AND RANGE
+A clear gauge shows charge, range and charging, coloured by how much is left. Swipe between them; pull down to refresh.
+
+FIND AND LOCK
+See where the car is on a map and walk there. Flash the lights to spot it in a car park, unlock the boot, and slide to lock or unlock.
+
+NO NEED TO OPEN THE APP
+Live Activities on the Lock Screen, in the Dynamic Island and in CarPlay, Home Screen and Lock Screen widgets, Control Center buttons, Siri and Shortcuts ("Warm up my car with Klar"), and an Apple Watch app with complications.
+
+ALERTS
+Optional notifications when charging finishes, the battery runs low or the car has been left unlocked.
+
+PRIVATE BY DESIGN
+Your login and PIN stay in your iPhone's Keychain and go only to your car brand's servers. Klar has no servers of its own, no ads and no tracking.
+
+WHAT YOU NEED
+• A connected Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram
+• Its remote-services plan. Reading the battery is often included; climate, locking and finding the car need the plan.
+• The login and PIN from your car brand's app
+• For the arrival charge in CarPlay: iOS 26 and a car with CarPlay
+Try every feature first with the sample car, no account needed.
+
+Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
+
+## Subtitle (30), worth considering
+Now `Preheat, lock & find your car`. With the new feature: `Preheat, range & CarPlay` (24) or
+`Preheat & arrive charged` (24). Test one; "preheat" stays, it's the word people search for.
+
+## Keywords (100)
+Swap `winter` for `trip`: `precondition,cool,ev,electric car,remote,climate,heater,unlock,charge,battery,trip,schedule,timer` (97)
+
+## What's New in 1.2
+See the charge you'll arrive with. Pick a place and Klar works it out from your car's own range. Start the trip and the number stays beside the map in CarPlay and on the Lock Screen, updating as you drive.
+
+• New: favourite places, in your own order.
+• New: open the route in Apple Maps, Google Maps or Waze.
+• Fixed: a 0 % battery reading from the car no longer shows, or sets off the low-battery alert.
+
+## App Review notes (1.2)
+Charge on arrival: on the sample car, tap Where to?, pick any place, then Start trip. Location is
+used only while a trip the user started is under way (the blue indicator shows), to keep the
+distance left and the arrival charge current; it stops on arrival or End trip. "When In Use" is
+enough; Klar never asks for Always.
