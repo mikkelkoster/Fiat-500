@@ -27,25 +27,16 @@ struct WhereToSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VSheetHeader(eyebrow: "Trip", title: title, subtitle: subtitle, accessory: favoriteButton) { dismiss() }
-            Group {
-                if tracker.isActive, destination == nil {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 12) { activeTrip }.padding(.top, 20).padding(.bottom, 32)
-                    }
-                } else if let destination {
-                    planned(destination).padding(.top, 20).padding(.bottom, 12)
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            searchField
-                            suggestions
-                        }
-                        .padding(.top, 20).padding(.bottom, 32)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
+            if tracker.isActive, destination == nil {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) { activeTrip }.padding(.top, 20).padding(.bottom, 32)
                 }
+                .padding(.horizontal, V.gutter)
+            } else if let destination {
+                planned(destination).padding(.top, 20).padding(.bottom, 12).padding(.horizontal, V.gutter)
+            } else {
+                searchList
             }
-            .padding(.horizontal, V.gutter)
         }
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
@@ -151,127 +142,109 @@ struct WhereToSheet: View {
         .background(Capsule().fill(V.raised))
     }
 
-    private struct Row: Identifiable {
-        let id: Int
-        let title: String
-        let subtitle: String
-        let pick: () -> Void
-    }
-
-    @ViewBuilder private var suggestions: some View {
-        if query.isEmpty {
-            let recentOnly = recents.filter { recent in !favorites.contains { $0.isSamePlace(as: recent) } }
-            if !favorites.isEmpty { placesList("Favourites", places: favorites, favorite: true) }
-            if !recentOnly.isEmpty { placesList("Recent", places: recentOnly, favorite: false) }
-            if favorites.isEmpty, recentOnly.isEmpty {
-                Text("See how much charge you'll have when you get there. Klar works it out from your car's own range, and keeps it up to date on the Lock Screen and in CarPlay while you drive.")
-                    .font(V.body).foregroundStyle(V.textMuted).padding(.top, 4)
+    /// Search, favourites and recent places as iOS's own grouped list, in Klar's colours: the
+    /// system draws the rounded cards, the swipe actions and the drag to reorder.
+    private var searchList: some View {
+        let recentOnly = recents.filter { recent in !favorites.contains { $0.isSamePlace(as: recent) } }
+        return List {
+            Section {
+                searchField
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
-        } else if !search.results.isEmpty {
-            section(nil, rows: search.results.prefix(8).enumerated().map { i, result in
-                Row(id: i, title: result.title, subtitle: result.subtitle) { pick(result) }
-            })
-        }
-    }
-
-    private func section(_ heading: String?, rows: [Row]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let heading { Text(heading).eyebrowStyle().padding(.top, 6) }
-            VStack(spacing: 0) {
-                ForEach(rows) { row in
-                    if row.id > 0 { Divider().overlay(V.outline).padding(.leading, 50) }
-                    suggestionButton(row)
+            if query.isEmpty {
+                if !favorites.isEmpty {
+                    Section {
+                        ForEach(favorites, id: \.self) { place in
+                            placeRow(place, favorite: true)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button { removeFavorite(place) } label: { Label("Remove", systemImage: "star.slash") }
+                                        .tint(V.danger)
+                                    Button { nameDraft = place.name; naming = place } label: { Label("Rename", systemImage: "pencil") }
+                                        .tint(V.outline)
+                                }
+                        }
+                        .onMove { from, to in
+                            favorites.move(fromOffsets: from, toOffset: to)
+                            SavedPlaces.favorites.save(favorites)
+                        }
+                    } header: { listHeader("Favourites") }
+                }
+                if !recentOnly.isEmpty {
+                    Section {
+                        ForEach(recentOnly, id: \.self) { place in
+                            placeRow(place, favorite: false)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button { removeRecent(place) } label: { Label("Remove", systemImage: "trash") }
+                                        .tint(V.danger)
+                                    Button { nameDraft = place.name; naming = place } label: { Label("Favourite", systemImage: "star") }
+                                        .tint(V.amber)
+                                }
+                        }
+                    } header: { listHeader("Recent") }
+                }
+                if favorites.isEmpty, recentOnly.isEmpty {
+                    Section {
+                        Text("See how much charge you'll have when you get there. Klar works it out from your car's own range, and keeps it up to date on the Lock Screen and in CarPlay while you drive.")
+                            .font(V.body).foregroundStyle(V.textMuted)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            } else if !search.results.isEmpty {
+                Section {
+                    ForEach(Array(search.results.prefix(8).enumerated()), id: \.offset) { _, result in
+                        placeButton(title: result.title, subtitle: result.subtitle, icon: AnyView(pinIcon)) { pick(result) }
+                    }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .contentMargins(.horizontal, V.gutter, for: .scrollContent)
+        .contentMargins(.top, 12, for: .scrollContent)
+        .listSectionSpacing(18)
+        .environment(\.defaultMinListRowHeight, 60)
     }
 
-    private func suggestionButton(_ row: Row) -> some View {
-        Button(action: row.pick) {
+    private func listHeader(_ text: String) -> some View {
+        Text(text).eyebrowStyle().textCase(nil)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 0))
+    }
+
+    private var pinIcon: some View { PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted) }
+
+    private func placeRow(_ place: SavedPlace, favorite: Bool) -> some View {
+        placeButton(title: place.name, subtitle: place.subtitle,
+                    icon: favorite ? AnyView(Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(V.amber)) : AnyView(pinIcon)) {
+            choose(place.mapItem)
+        }
+        .accessibilityAction(named: favorite ? "Rename" : "Save as favourite") { nameDraft = place.name; naming = place }
+        .accessibilityAction(named: "Remove") { favorite ? removeFavorite(place) : removeRecent(place) }
+    }
+
+    /// One row: icon, name, the address under it. Tap to go there.
+    private func placeButton(title: String, subtitle: String, icon: AnyView, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 14) {
-                PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted).frame(width: 22)
+                icon.frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(row.title).font(V.body).foregroundStyle(V.text).lineLimit(1)
-                    if !row.subtitle.isEmpty {
-                        Text(row.subtitle).font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
+                    Text(title).font(V.body).foregroundStyle(V.text).lineLimit(1)
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    /// Favourites in the owner's order (hold one and drag it to move it) or the recent places,
-    /// newest first. Swipe one left: a favourite to rename or remove it, a recent place to remove
-    /// it or make it a favourite. A list for that, sized to its rows so the page scrolls as one.
-    private func placesList(_ heading: String, places: [SavedPlace], favorite: Bool) -> some View {
-        let rowHeight: CGFloat = 64
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(heading).eyebrowStyle().padding(.top, 6)
-            List {
-                ForEach(places, id: \.self) { place in
-                    placeRow(place, favorite: favorite)
-                        .frame(height: rowHeight)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(V.raised)
-                        .listRowSeparatorTint(V.outline)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 50 }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: !favorite) {
-                            if favorite {
-                                Button(role: .destructive) { removeFavorite(place) } label: { Label("Remove", systemImage: "star.slash") }
-                                Button { nameDraft = place.name; naming = place } label: { Label("Rename", systemImage: "pencil") }
-                                    .tint(V.outline)
-                            } else {
-                                Button(role: .destructive) { removeRecent(place) } label: { Label("Remove", systemImage: "trash") }
-                                Button { nameDraft = place.name; naming = place } label: { Label("Favourite", systemImage: "star") }
-                                    .tint(V.amber)
-                            }
-                        }
-                }
-                .onMove(perform: favorite ? { from, to in
-                    favorites.move(fromOffsets: from, toOffset: to)
-                    SavedPlaces.favorites.save(favorites)
-                    Haptics.select()
-                } : nil)
-            }
-            .listStyle(.plain)
-            .scrollDisabled(true)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, rowHeight)
-            .frame(height: rowHeight * CGFloat(places.count))
-            .clipShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
-        }
-    }
-
-    private func placeRow(_ place: SavedPlace, favorite: Bool) -> some View {
-        HStack(spacing: 14) {
-            Group {
-                if favorite {
-                    Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(V.amber)
-                } else {
-                    PhIcon(name: "map-pin", size: 18).foregroundStyle(V.textMuted)
-                }
-            }
-            .frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name).font(V.body).foregroundStyle(V.text).lineLimit(1)
-                if !place.subtitle.isEmpty {
-                    Text(place.subtitle).font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { choose(place.mapItem) }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: favorite ? "Rename" : "Save as favourite") { nameDraft = place.name; naming = place }
-        .accessibilityAction(named: "Remove") { favorite ? removeFavorite(place) : removeRecent(place) }
+        .listRowBackground(V.raised)
+        .listRowSeparatorTint(V.outline)
+        .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+        .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] + 36 }
     }
 
     private func removeRecent(_ place: SavedPlace) {
