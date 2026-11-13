@@ -136,7 +136,10 @@ struct HomeScreen: View {
         // reported, not wake-ups, so they don't touch the car or its 12 V battery.
         .task(id: phase) {
             guard phase == .active, !Demo.isActive else {
-                if phase == .background { leftAt = Date() }
+                if phase == .background {
+                    leftAt = Date()
+                    ScheduleCoordinator.shared.bookNextCheck()
+                }
                 return
             }
             if let leftAt { await model.cameToFront(after: Date().timeIntervalSince(leftAt)) }

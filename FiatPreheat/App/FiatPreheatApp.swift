@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // A trip iOS interrupted carries on; one that's long over is dropped.
         TripTracker.shared.resume()
         Unlock.shared.start()
+        ScheduleCoordinator.shared.bookNextCheck()
         return true
     }
 }

@@ -59,18 +59,21 @@ enum CarAlerts {
         static let unlockedSent = "alertState.unlockedSent"
         static let serviceSent = "alertState.serviceSent"
         static let lowVoltageSent = "alertState.lowVoltageSent"
+        static let lastSoc = "alertState.lastSoc"
     }
 
     /// Call with every fresh status; posts whatever changed into an alert.
     static func evaluate(_ status: VehicleStatus, carName: String, rangeText: String, now: Date = Date()) {
-        // Charging finished: was charging last time, isn't now, cable still in.
+        // Charging finished.
         if let charging = status.isCharging {
-            if defaults.bool(forKey: State.wasCharging), !charging, isOn(.charged) {
+            let lastSoc = defaults.object(forKey: State.lastSoc) as? Double
+            if chargeFinished(wasCharging: defaults.bool(forKey: State.wasCharging), lastSoc: lastSoc, status: status), isOn(.charged) {
                 let level = status.stateOfCharge.map { "\(Int($0)) %" } ?? "Charged"
                 post(id: "charged", title: "\(carName) is charged", body: "\(level) · \(rangeText)")
             }
             defaults.set(charging, forKey: State.wasCharging)
         }
+        if let soc = status.stateOfCharge { defaults.set(soc, forKey: State.lastSoc) }
 
         // Low: once per dip under the line.
         if let soc = status.stateOfCharge {
@@ -129,6 +132,16 @@ enum CarAlerts {
         case nil:
             break
         }
+    }
+
+    /// Charging has finished since the last look: Klar saw it charging and now it isn't; or, since
+    /// iOS lets Klar look only now and then, the whole charge happened in between, which shows as
+    /// a car still plugged in, not charging, and at least 5 points fuller than last time.
+    nonisolated static func chargeFinished(wasCharging: Bool, lastSoc: Double?, status: VehicleStatus) -> Bool {
+        guard status.isCharging == false else { return false }
+        if wasCharging { return true }
+        guard status.isPluggedIn == true, let soc = status.stateOfCharge, let lastSoc else { return false }
+        return soc - lastSoc >= 5
     }
 
     private static func post(id: String, title: String, body: String, category: String? = nil) {

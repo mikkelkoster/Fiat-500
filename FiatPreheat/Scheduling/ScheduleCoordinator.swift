@@ -85,12 +85,23 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
         submitBackgroundRefresh(for: schedules)
     }
 
-    /// One request: just before the next schedule, or in half an hour when alerts need a look at
-    /// the car, whichever is sooner.
-    private func submitBackgroundRefresh(for schedules: [PreheatSchedule]) {
+    /// Books the next background look at the car. Called whenever Klar goes to the background
+    /// and at launch: iOS drops a booked look when the app is updated or quit, and it used to be
+    /// booked only when a schedule changed, so alerts could stop until then.
+    @MainActor
+    func bookNextCheck() {
+        let model = CarModel.shared
+        submitBackgroundRefresh(for: model.schedules.filter { !model.schedulesInCar.contains($0.id) },
+                                charging: model.status?.isCharging == true)
+    }
+
+    /// One request: just before the next schedule, or soon when alerts need a look at the car
+    /// (sooner while it charges, so "charged" comes close to when it happens), whichever is sooner.
+    /// iOS still decides when it actually runs.
+    private func submitBackgroundRefresh(for schedules: [PreheatSchedule], charging: Bool = false) {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundTaskID)
         let nextSchedule = schedules.flatMap { $0.upcomingStarts(after: Date()) }.min()?.addingTimeInterval(-Self.earlyWindow)
-        let alertsCheck = Self.alertsOn() ? Date().addingTimeInterval(30 * 60) : nil
+        let alertsCheck = Self.alertsOn() ? Date().addingTimeInterval((charging ? 15 : 30) * 60) : nil
         guard let when = [nextSchedule, alertsCheck].compactMap({ $0 }).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskID)
         request.earliestBeginDate = when
@@ -115,7 +126,7 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
                 // Reading the status runs the alert checks.
                 await model.refreshStatus()
             }
-            self.submitBackgroundRefresh(for: reminded)
+            self.submitBackgroundRefresh(for: reminded, charging: model.status?.isCharging == true)
             task.setTaskCompleted(success: true)
         }
         task.expirationHandler = { work.cancel() }

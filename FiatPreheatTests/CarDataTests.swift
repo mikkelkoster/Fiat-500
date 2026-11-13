@@ -108,6 +108,18 @@ final class CarAlertsTests: XCTestCase {
         XCTAssertFalse(UserDefaults.standard.bool(forKey: "alertState.unlockedSent"), "locking resets it")
     }
 
+    func testChargedEvenWhenTheWholeChargeHappenedBetweenTwoLooks() {
+        func s(_ soc: Double, charging: Bool, plugged: Bool = true) -> VehicleStatus {
+            VehicleStatus(stateOfCharge: soc, range: soc * 2.6, rangeUnit: "km", isCharging: charging, isPluggedIn: plugged, updatedAt: Date())
+        }
+        XCTAssertTrue(CarAlerts.chargeFinished(wasCharging: true, lastSoc: 70, status: s(100, charging: false)))
+        XCTAssertTrue(CarAlerts.chargeFinished(wasCharging: false, lastSoc: 40, status: s(100, charging: false)), "missed the whole charge")
+        XCTAssertFalse(CarAlerts.chargeFinished(wasCharging: false, lastSoc: 98, status: s(100, charging: false)), "a point or two is noise")
+        XCTAssertFalse(CarAlerts.chargeFinished(wasCharging: false, lastSoc: 40, status: s(100, charging: false, plugged: false)), "already unplugged")
+        XCTAssertFalse(CarAlerts.chargeFinished(wasCharging: false, lastSoc: 40, status: s(80, charging: true)), "still charging")
+        XCTAssertFalse(CarAlerts.chargeFinished(wasCharging: false, lastSoc: nil, status: s(100, charging: false)), "first look")
+    }
+
     func testLowWarnsOncePerDip() {
         CarAlerts.evaluate(status(soc: 30, charging: false, locked: true), carName: "500e", rangeText: "", now: Date())
         CarAlerts.evaluate(status(soc: 18, charging: false, locked: true), carName: "500e", rangeText: "", now: Date())
