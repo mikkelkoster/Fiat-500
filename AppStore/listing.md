@@ -92,7 +92,7 @@ Schedules now run on time. On cars with their own timers, like the Fiat 500e, Kl
 
 Lead with it: the arrival charge beside the map in CarPlay is the strongest new reason to buy.
 Paste these when 1.2 is submitted (not before: the promotional text shows at once, and 1.1 doesn't
-have the feature). Screenshot: frame 8 on the canvas, moved to position 2.
+have the feature). Screenshots: Charge on arrival is frame 2 on the canvas; frame 7 (Works with) spells out the subscription.
 
 ## Promotional text (170)
 New: see the charge you'll arrive with, right beside the map in CarPlay. Pick a place, drive, and Klar keeps the number up to date. (131)
@@ -102,8 +102,10 @@ Get in. It's already warm. And you know what you'll arrive with.
 
 Klar is a calm, quick remote for your connected car. Warm or cool the cabin, see the charge you'll arrive with, check the battery, find where you parked and lock up, from your iPhone, the Lock Screen, CarPlay, Apple Watch or Siri.
 
-WORKS WITH YOUR CAR BRAND'S APP
-Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. It is an add-on to your car brand's own app: you sign in with the same account, and Klar uses your car's remote-services plan (for example My Remote or Uconnect).
+BEFORE YOU BUY: YOU NEED YOUR CAR BRAND'S SUBSCRIPTION
+Klar works only with an active remote-services plan from your car brand: My Remote for Fiat, Jeep, Alfa Romeo and Maserati, or Uconnect Services for Chrysler, Dodge and Ram. It is a paid subscription you buy from the car brand, not from Klar, and the brand sets the price, which varies by country. Klar is an add-on to your car brand's own app: you sign in with the same account and PIN.
+
+Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. Not sure if your car is ready? Try every feature first with the sample car, no account needed.
 
 CHARGE ON ARRIVAL (NEW)
 Pick where you're going and see the charge you'll arrive with, worked out from your car's own range. Start the trip and the number sits right beside the map in CarPlay, on the Lock Screen and in the Dynamic Island, updating as you drive. Navigate with Apple Maps, Google Maps or Waze, and keep your usual places as favourites.
@@ -131,11 +133,9 @@ Your login and PIN stay in your iPhone's Keychain and go only to your car brand'
 
 WHAT YOU NEED
 • A connected Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram
-• Its remote-services plan. Reading the battery is often included; climate, locking and finding the car need the plan.
+• An active My Remote or Uconnect Services subscription from your car brand (paid, bought from the brand, not from Klar). Climate, schedules, locking and finding the car need it; reading the battery often works without.
 • The login and PIN from your car brand's app
 • For the arrival charge in CarPlay: iOS 26 and a car with CarPlay
-Try every feature first with the sample car, no account needed.
-
 Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
 
 ## Subtitle (30), worth considering
