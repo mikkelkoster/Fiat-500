@@ -103,7 +103,7 @@ Get in. It's already warm. And you know what you'll arrive with.
 Klar is a calm, quick remote for your connected car. Warm or cool the cabin, see the charge you'll arrive with, check the battery, find where you parked and lock up, from your iPhone, the Lock Screen, CarPlay, Apple Watch or Siri.
 
 BEFORE YOU BUY: YOU NEED YOUR CAR BRAND'S SUBSCRIPTION
-Klar works only with an active remote-services plan from your car brand: My Remote for Fiat, Jeep, Alfa Romeo and Maserati, or Uconnect Services for Chrysler, Dodge and Ram. It is a paid subscription you buy from the car brand, not from Klar, and the brand sets the price, which varies by country. Klar is an add-on to your car brand's own app: you sign in with the same account and PIN.
+Klar works only with an active remote-services plan from your car brand: My Remote for Fiat, Jeep, Alfa Romeo and Maserati, or Uconnect Services for Chrysler, Dodge and Ram. It is a paid subscription you buy from the car brand, not from Klar, and the brand sets the price, which varies by country. For example, Fiat's My Remote costs €3.90 a month in Denmark. Klar is an add-on to your car brand's own app: you sign in with the same account and PIN.
 
 Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. Not sure if your car is ready? Try every feature first with the sample car, no account needed.
 
@@ -133,7 +133,7 @@ Your login and PIN stay in your iPhone's Keychain and go only to your car brand'
 
 WHAT YOU NEED
 • A connected Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram
-• An active My Remote or Uconnect Services subscription from your car brand (paid, bought from the brand, not from Klar). Climate, schedules, locking and finding the car need it; reading the battery often works without.
+• An active My Remote or Uconnect Services subscription from your car brand (paid, bought from the brand, not from Klar; Fiat My Remote is €3.90 a month in Denmark). Climate, schedules, locking and finding the car need it; reading the battery often works without.
 • The login and PIN from your car brand's app
 • For the arrival charge in CarPlay: iOS 26 and a car with CarPlay
 Klar is an independent app. It is not made by, affiliated with or endorsed by any car maker. Brand names belong to their owners.
