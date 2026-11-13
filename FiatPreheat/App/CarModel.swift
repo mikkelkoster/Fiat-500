@@ -863,6 +863,7 @@ final class CarModel {
         case "lock": Task { await perform(.lock) }
         case "unlock": Task { await perform(.unlock) }
         case "find": pendingSheet = "find"
+        case "trip": pendingSheet = "trip"
         default: break
         }
     }

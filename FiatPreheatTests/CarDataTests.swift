@@ -209,3 +209,59 @@ final class GlitchedChargeTests: XCTestCase {
         XCTAssertFalse(UserDefaults.standard.bool(forKey: "alertState.lowSent"))
     }
 }
+
+/// The charge at arrival: how far a percent goes, the motorway allowance, the band, and a trip
+/// that picks up the car's newer numbers on the way.
+final class ArrivalEstimateTests: XCTestCase {
+    func testOnePercentGoesAsFarAsTheCarsOwnRangeSays() {
+        // 60 % and 165 km: 2.75 km a percent.
+        XCTAssertEqual(ArrivalEstimate.kmPerPercent(stateOfCharge: 60, rangeKm: 165, bestFullRangeKm: 280)!, 2.75, accuracy: 0.001)
+        // Too low a level for the ratio to hold: the best full charge, worn down a little.
+        XCTAssertEqual(ArrivalEstimate.kmPerPercent(stateOfCharge: 3, rangeKm: 4, bestFullRangeKm: 280)!, 2.52, accuracy: 0.001)
+        XCTAssertNil(ArrivalEstimate.kmPerPercent(stateOfCharge: nil, rangeKm: nil, bestFullRangeKm: nil))
+    }
+
+    func testMotorwaySpeedCostsExtra() {
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: nil), 1)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 45), 1)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 80), 1.175, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 130), 1.35, accuracy: 0.001)
+    }
+
+    func testATownTripLeavesWhatTheRangeSays() {
+        // 55 km at town speed from 60 % at 2.75 km a percent: 20 % used, 40 % left.
+        let e = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, distanceKm: 55, averageKmh: 50)
+        XCTAssertEqual(e.percent, 40, accuracy: 0.001)
+        XCTAssertEqual(e.rounded.low, 36)
+        XCTAssertEqual(e.rounded.high, 44)
+        XCTAssertNil(e.kmShort)
+    }
+
+    func testTooFarSaysHowFarShort() {
+        // 200 km on 60 % at 2.75 km a percent (165 km), in town: 35 km short.
+        let e = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, distanceKm: 200, averageKmh: 50)
+        XCTAssertLessThan(e.percent, 0)
+        XCTAssertEqual(e.kmShort!, 35, accuracy: 0.01)
+        XCTAssertEqual(e.rounded.arrival, 0)
+    }
+
+    func testTheBandNeverReachesAboveTheStartingCharge() {
+        let e = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, distanceKm: 1, averageKmh: nil)
+        XCTAssertLessThanOrEqual(e.high, 60)
+    }
+
+    func testATripCountsFromTheCarsNewerLevel() {
+        var plan = TripPlan(name: "Aarhus", latitude: 56.15, longitude: 10.2, startedAt: Date(), kmPerPercent: 2.75, averageKmh: 50,
+                            anchorSoc: 60, anchorAt: Date(timeIntervalSinceNow: -600))
+        plan.drivenKm = 27.5
+        // 27.5 km driven (10 %) and 27.5 km to go (10 %): 40 %.
+        XCTAssertEqual(plan.estimate(remainingKm: 27.5).percent, 40, accuracy: 0.001)
+        // The car now says 45 % with 117 km: 2.6 km a percent, from 45 % with 27.5 km to go.
+        plan.carReported(stateOfCharge: 45, rangeKm: 117, at: Date())
+        XCTAssertEqual(plan.kmPerPercent, 2.6, accuracy: 0.001)
+        XCTAssertEqual(plan.estimate(remainingKm: 27.5).percent, 45 - 27.5 / 2.6, accuracy: 0.001)
+        // An older report than the one counted from changes nothing.
+        plan.carReported(stateOfCharge: 70, rangeKm: 200, at: Date(timeIntervalSinceNow: -3600))
+        XCTAssertEqual(plan.anchorSoc, 45)
+    }
+}

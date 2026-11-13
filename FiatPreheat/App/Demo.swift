@@ -5,9 +5,10 @@ import Foundation
 /// or for simulator runs and screenshots:
 ///
 ///   -preheatDemo                  turn it on
-///   -demoScreen home|preheating|charging|find|schedule|settings|onboarding   which screen to open on
+///   -demoScreen home|preheating|charging|find|schedule|settings|trip|onboarding   which screen to open on
 ///   -demoSoc 24  -demoName "…"     battery level and car name, for checking layouts
 ///   -demoRange 165                 the range, when it shouldn't follow the battery level
+///   -demoDestination "Aarhus"      with -demoScreen trip, plans a trip there
 ///   -demoUnlocked YES              the car reports unlocked
 ///   -demoLoading YES               no numbers yet: the gauge shows it's loading
 ///   -demoFuel 64                   a tank too (a plug-in hybrid); with -demoPetrol YES, no battery at all
@@ -20,6 +21,7 @@ enum Demo {
     static let sampleKey = "sampleCar"
     private static let launchedAsDemo = ProcessInfo.processInfo.arguments.contains("-preheatDemo")
     static let screen = UserDefaults.standard.string(forKey: "demoScreen") ?? "home"
+    static var destination: String? { isActive ? UserDefaults.standard.string(forKey: "demoDestination") : nil }
 
     static let account = UconnectAccount(email: "driver@example.com", password: "password", pin: "1234")
     static let vehicle = Vehicle(vin: "ZFAEFAC39MX000000", nickname: "500e", model: "New 500",

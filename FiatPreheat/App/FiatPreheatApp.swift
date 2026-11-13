@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Must happen before launch finishes so background tasks and notification actions are delivered.
         ScheduleCoordinator.shared.configure()
         WatchLink.shared.activate()
+        // A trip iOS interrupted carries on; one that's long over is dropped.
+        TripTracker.shared.resume()
         return true
     }
 }

@@ -11,15 +11,15 @@ struct HomeScreen: View {
     /// Which gauge shows, battery or range; kept between launches.
     @AppStorage("gaugePage") private var gaugePage = 0
 
-    enum Sheet: String, Identifiable { case find, schedule, settings, trips; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case find, schedule, settings, trips, trip; var id: String { rawValue } }
 
     /// The gauge at its natural size, and the header above it.
     private static let gaugeHeight: CGFloat = 200
     private static let heroHeight: CGFloat = 196
 
-    /// Everything but the gauge: the header, the facts row and the weather credit, Climate, the
-    /// action row, the slider, the gaps and a little air above the home indicator.
-    private static let aroundGauge: CGFloat = heroHeight + 20 + 16 + 60 + 78 + 60 + V.cardGap * 6 + 8
+    /// Everything but the gauge: the header, the facts row and the weather credit, Where to,
+    /// Climate, the action row, the slider, the gaps and a little air above the home indicator.
+    private static let aroundGauge: CGFloat = heroHeight + 20 + 16 + 48 + 60 + 78 + 60 + V.cardGap * 7 + 8
 
     /// The gauge grows into the room the screen has, up to 45 % larger; smaller iPhones get it
     /// a little smaller than natural rather than pushing the slider off the screen.
@@ -47,6 +47,7 @@ struct HomeScreen: View {
                     }
                     .padding(.top, 4)
                     Spacer(minLength: 0)
+                    if showsTrip { tripPill.padding(.horizontal, V.gutter) }
                     HStack(spacing: 10) {
                         if offers(.preconditionOn) { preheatButton }
                         if canChargeNow { chargeButton.transition(.scale.combined(with: .opacity)) }
@@ -96,11 +97,13 @@ struct HomeScreen: View {
             case .schedule: ScheduleSheet(startsEmpty: model.schedules.isEmpty && model.otherCarTimers.isEmpty)
             case .settings: SettingsSheet()
             case .trips: TripsSheet()
+            case .trip: WhereToSheet()
             }
         }
         .onChange(of: model.commandState) { _, state in show(ToastItem(state, status: model.status)) }
         .onChange(of: model.pendingSheet) { _, which in
             if which == "find" { sheet = .find; model.pendingSheet = nil }
+            if which == "trip" { sheet = .trip; model.pendingSheet = nil }
         }
         .task {
             if Demo.isActive {
@@ -109,6 +112,7 @@ struct HomeScreen: View {
                 case "schedule": sheet = .schedule
                 case "settings": sheet = .settings
                 case "trips": sheet = .trips
+                case "trip": sheet = .trip
                 default: break
                 }
                 await model.loadWeather()
@@ -369,6 +373,39 @@ struct HomeScreen: View {
         case .waitingForCar(.preconditionOn): return .starting
         default: return model.isPreheating ? .running : .idle
         }
+    }
+
+    /// Electric cars only: the arrival charge is about the battery.
+    private var showsTrip: Bool {
+        model.status?.stateOfCharge != nil || (model.status == nil && offers(.chargeNow))
+    }
+
+    /// Where to: plans a trip, and while one is under way, says what the car should arrive with.
+    private var tripPill: some View {
+        let tracker = TripTracker.shared
+        return Button { sheet = .trip } label: {
+            HStack(spacing: 10) {
+                if tracker.isActive, let plan = tracker.plan, let estimate = tracker.estimate {
+                    let short = estimate.kmShort != nil
+                    let color = short ? V.danger : V.batteryColor(estimate.percent)
+                    PhIcon(name: "navigation-arrow", size: 18).foregroundStyle(color)
+                    Text("To \(plan.name)").font(V.body).foregroundStyle(V.text).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(short ? "Not enough" : "About \(estimate.rounded.arrival) %").font(V.sora(15, .semibold)).foregroundStyle(color)
+                } else {
+                    PhIcon(name: "navigation-arrow", size: 18).foregroundStyle(V.text)
+                    Text("Where to?").font(V.body).foregroundStyle(V.text)
+                    Spacer(minLength: 8)
+                    Text("Charge on arrival").font(V.label).foregroundStyle(V.textMuted)
+                }
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 48)
+            .glassCapsule(tint: nil)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(tracker.isActive ? "Trip under way" : "Plan a trip: charge on arrival")
     }
 
     private var actionTiles: some View {

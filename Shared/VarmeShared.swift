@@ -67,6 +67,34 @@ struct PreheatActivityAttributes: ActivityAttributes {
     var carName: String
     var plate: String
 }
+
+/// The trip Live Activity: the charge the car should arrive with, on the Lock Screen, in the
+/// Dynamic Island and, from iOS 26, in CarPlay beside the map.
+struct ArrivalActivityAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        /// The best guess and the band around it, in whole percents.
+        var arrival: Int
+        var low: Int
+        var high: Int
+        var remainingKm: Double?
+        /// The charge runs out before the destination.
+        var short: Bool
+        var arrived: Bool
+
+        /// "38–45 %", or one number when the band is that narrow.
+        var bandText: String { low == high ? "\(arrival) %" : "\(low)–\(high) %" }
+    }
+    var destination: String
+    var carName: String
+    var useMiles: Bool
+
+    func distanceText(_ km: Double?) -> String? {
+        guard let km else { return nil }
+        let value = useMiles ? km / 1.609 : km
+        let unit = useMiles ? "mi" : "km"
+        return value < 10 ? String(format: "%.1f \(unit)", value) : "\(Int(value.rounded())) \(unit)"
+    }
+}
 #endif
 
 /// Deep links the widgets open the app with; the app sends the command.
@@ -77,4 +105,5 @@ enum VarmeLink {
     static let unlock = URL(string: "varme://unlock")!
     static let find = URL(string: "varme://find")!
     static let open = URL(string: "varme://open")!
+    static let trip = URL(string: "varme://trip")!
 }

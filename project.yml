@@ -36,15 +36,16 @@ targets:
     info:
       path: FiatPreheat/Support/Info.plist
       properties:
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, location]
         UIAppFonts: [Geist-Regular.ttf, Geist-Medium.ttf, Geist-SemiBold.ttf, Sora.ttf]
         BGTaskSchedulerPermittedIdentifiers: [dk.koster.varme.schedule]
         ITSAppUsesNonExemptEncryption: false
         NSSupportsLiveActivities: true
+        LSApplicationQueriesSchemes: [comgooglemaps, waze]
         CFBundleURLTypes:
           - CFBundleURLName: dk.koster.varme
             CFBundleURLSchemes: [varme]
-        NSLocationWhenInUseUsageDescription: "Klar uses your position to show how far away the car is and to give you walking directions to it."
+        NSLocationWhenInUseUsageDescription: "Klar uses your position to show how far away the car is, to give you walking directions to it, and during a trip you start to keep the charge you'll arrive with up to date."
   VarmeWidgets:
     type: app-extension
     platform: iOS

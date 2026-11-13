@@ -9,6 +9,11 @@ struct VarmeWidgetBundle: WidgetBundle {
         PreheatWidget()
         CarWidget()
         PreheatLiveActivity()
+        // The trip's arrival charge, from iOS 18: it comes with the small size CarPlay (iOS 26) and
+        // the Apple Watch show, and a bundle can't offer a second version for iOS 17 alongside.
+        if #available(iOS 18.0, *) {
+            ArrivalLiveActivity()
+        }
         if #available(iOS 18.0, *) {
             PreheatControl()
             LockControl()
@@ -301,6 +306,162 @@ private struct LockScreenActivity: View {
                 .tint(V.climate)
         }
         .padding(16)
+    }
+}
+
+// MARK: - Trip: the charge at arrival
+
+@available(iOS 18.0, *)
+struct ArrivalLiveActivity: Widget {
+    var body: some WidgetConfiguration { ArrivalActivityContent.configuration.supplementalActivityFamilies([.small]) }
+}
+
+enum ArrivalActivityContent {
+    static var configuration: some WidgetConfiguration {
+        ActivityConfiguration(for: ArrivalActivityAttributes.self) { context in
+            ArrivalActivityView(context: context)
+                .activityBackgroundTint(V.surface)
+                .activitySystemActionForegroundColor(V.text)
+                .widgetURL(VarmeLink.trip)
+        } dynamicIsland: { context in
+            let state = context.state
+            let color = arrivalColor(state)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    WidgetIcon(name: "navigation-arrow", size: 26).foregroundStyle(color).padding(.top, 8)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(headline(context)).font(V.sora(13)).foregroundStyle(V.textMuted).lineLimit(1)
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text(state.short ? "0" : "\(state.arrival)").font(V.sora(34, .ultraLight)).tracking(-1).foregroundStyle(color)
+                            Text("%").font(V.sora(14)).foregroundStyle(V.textMuted)
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        if let left = context.attributes.distanceText(state.remainingKm), !state.arrived {
+                            Text(left).font(V.sora(15, .semibold)).foregroundStyle(V.text)
+                            Text("to go").font(V.sora(12)).foregroundStyle(V.textMuted)
+                        }
+                    }
+                    .padding(.top, 10)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(detail(context)).font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } compactLeading: {
+                WidgetIcon(name: "navigation-arrow", size: 16).foregroundStyle(color)
+            } compactTrailing: {
+                Text(state.short ? "0 %" : "\(state.arrival) %").font(V.sora(14, .semibold)).foregroundStyle(color).monospacedDigit()
+            } minimal: {
+                Text("\(state.short ? 0 : state.arrival)").font(V.sora(13, .semibold)).foregroundStyle(color)
+            }
+            .keylineTint(color)
+            .widgetURL(VarmeLink.trip)
+        }
+    }
+
+    static func arrivalColor(_ state: ArrivalActivityAttributes.ContentState) -> Color {
+        state.short ? V.danger : batteryColor(Double(state.arrival))
+    }
+
+    static func headline(_ context: ActivityViewContext<ArrivalActivityAttributes>) -> String {
+        context.state.arrived ? "Arrived with" : context.state.short ? "Not enough charge" : "Arrive with about"
+    }
+
+    static func detail(_ context: ActivityViewContext<ArrivalActivityAttributes>) -> String {
+        let state = context.state
+        if state.arrived { return "\(context.attributes.destination) · \(context.attributes.carName)" }
+        if state.short { return "Charge on the way to \(context.attributes.destination)" }
+        return "\(state.bandText) at \(context.attributes.destination)"
+    }
+}
+
+/// The Lock Screen banner, and the small card CarPlay and the Watch show.
+private struct ArrivalActivityView: View {
+    let context: ActivityViewContext<ArrivalActivityAttributes>
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            FamilyAware(context: context)
+        } else {
+            ArrivalBanner(context: context)
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private struct FamilyAware: View {
+        @Environment(\.activityFamily) private var family
+        let context: ActivityViewContext<ArrivalActivityAttributes>
+        var body: some View {
+            if family == .small { ArrivalSmall(context: context) } else { ArrivalBanner(context: context) }
+        }
+    }
+}
+
+private struct ArrivalBanner: View {
+    let context: ActivityViewContext<ArrivalActivityAttributes>
+    var body: some View {
+        let state = context.state
+        let color = ArrivalActivityContent.arrivalColor(state)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                HStack(spacing: 10) {
+                    Circle().fill(color.opacity(0.18)).frame(width: 32, height: 32)
+                        .overlay(WidgetIcon(name: "navigation-arrow", size: 17).foregroundStyle(color))
+                    Text(state.arrived ? "At \(context.attributes.destination)" : "To \(context.attributes.destination)")
+                        .font(V.sora(14, .semibold)).foregroundStyle(V.text).lineLimit(1)
+                }
+                Spacer()
+                Text(context.attributes.carName).font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
+            }
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(ArrivalActivityContent.headline(context)).font(V.sora(13)).foregroundStyle(V.textMuted)
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text(state.short ? "0" : "\(state.arrival)").font(V.sora(44, .ultraLight)).tracking(-2).foregroundStyle(color)
+                        Text("%").font(V.sora(16)).foregroundStyle(V.textMuted)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let left = context.attributes.distanceText(state.remainingKm), !state.arrived {
+                        Text(left).font(V.sora(17, .semibold)).foregroundStyle(V.text)
+                        Text("to go").font(V.sora(12)).foregroundStyle(V.textMuted)
+                    }
+                }
+            }
+            Text(state.arrived ? "Klar has stopped following the trip." : state.short ? "Not enough charge to get there. Charge on the way."
+                 : "Between \(state.bandText). Klar updates it as you drive.")
+                .font(V.sora(12)).foregroundStyle(state.short ? V.danger : V.textMuted).lineLimit(1)
+        }
+        .padding(16)
+    }
+}
+
+/// CarPlay's and the Watch's small card: the number first, big enough to read at a glance.
+private struct ArrivalSmall: View {
+    let context: ActivityViewContext<ArrivalActivityAttributes>
+    var body: some View {
+        let state = context.state
+        let color = ArrivalActivityContent.arrivalColor(state)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                WidgetIcon(name: "navigation-arrow", size: 12).foregroundStyle(color)
+                Text(state.arrived ? "Arrived with" : "Arrive with").font(.system(size: 13, weight: .medium)).foregroundStyle(V.textMuted)
+            }
+            Text(state.short ? "Too little" : "\(state.arrival) %")
+                .font(.system(size: 30, weight: .semibold, design: .rounded)).foregroundStyle(color).monospacedDigit()
+                .minimumScaleFactor(0.6).lineLimit(1)
+            Text([context.attributes.distanceText(state.arrived ? nil : state.remainingKm), context.attributes.destination]
+                    .compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 12)).foregroundStyle(V.textMuted).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
     }
 }
 
