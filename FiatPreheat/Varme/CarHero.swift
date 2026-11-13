@@ -11,15 +11,14 @@ struct CarHero: View {
     /// Other cars on the account (VIN, name); with more than one, the plate opens a switcher.
     var cars: [(vin: String, name: String)] = []
     var onSwitchCar: ((String) -> Void)? = nil
+    /// The light behind the name. The home screen draws it itself, fixed, so it stays put while
+    /// the page is pulled down to refresh.
+    var drawsLight = true
 
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            spotlight
-            // The light fades into the page instead of ending in a line.
-            LinearGradient(colors: [V.ground.opacity(0), V.ground], startPoint: .top, endPoint: .bottom)
-                .frame(height: 120)
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            if drawsLight { Self.light }
             VStack(alignment: .leading, spacing: 0) {
                 // Plate and update time on the left, settings on the right, clear of the Dynamic Island.
                 HStack(alignment: .center, spacing: 10) {
@@ -79,9 +78,14 @@ struct CarHero: View {
         .clipped()
     }
 
-    /// A soft pool of light behind the name.
-    private var spotlight: some View {
-        RadialGradient(colors: [V.outline, V.surface, V.ground], center: UnitPoint(x: 0.5, y: 0.7), startRadius: 0, endRadius: 320)
+    /// A soft pool of light behind the name, fading into the page instead of ending in a line.
+    static var light: some View {
+        ZStack {
+            RadialGradient(colors: [V.outline, V.surface, V.ground], center: UnitPoint(x: 0.5, y: 0.7), startRadius: 0, endRadius: 320)
+            LinearGradient(colors: [V.ground.opacity(0), V.ground], startPoint: .top, endPoint: .bottom)
+                .frame(height: 120)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
     }
 
     private var plateChipText: some View {

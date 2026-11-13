@@ -35,6 +35,12 @@ struct HomeScreen: View {
     var body: some View {
         ZStack(alignment: .top) {
             V.ground.ignoresSafeArea()
+            // The light behind the name stays where it is; only the page moves when pulled.
+            CarHero.light
+                .frame(height: Self.heroHeight)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
             // The page fits the screen, so it doesn't scroll: it only moves when pulled down to refresh.
             GeometryReader { geo in
                 VStack(spacing: V.cardGap) {
@@ -156,7 +162,8 @@ struct HomeScreen: View {
             height: Self.heroHeight,
             onSettings: { sheet = .settings },
             cars: model.vehicles.map { v in (v.vin, v.vin == model.selectedVIN ? model.carName : (model.savedName(for: v) ?? v.nickname ?? v.model ?? "Car")) },
-            onSwitchCar: { vin in Task { await model.switchCar(to: vin) } }
+            onSwitchCar: { vin in Task { await model.switchCar(to: vin) } },
+            drawsLight: false
         )
     }
 
