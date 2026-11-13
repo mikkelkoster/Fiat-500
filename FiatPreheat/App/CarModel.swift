@@ -592,7 +592,6 @@ final class CarModel {
     /// then, so a slot changed in the car (or a one-off the car has used) is put right. A slot
     /// Klar has handed back but the car still shows on is checked every time.
     func syncCarTimersIfDue() async {
-        guard Unlock.shared.isUnlocked else { return }
         let dropped = dropPassedOneOffs()
         let releasing = !ownedSlots.subtracting(slotMapping.values).isEmpty
         guard dropped || releasing || Date().timeIntervalSince(carTimersCheckedAt ?? .distantPast) > 3600 else { return }
@@ -740,8 +739,10 @@ final class CarModel {
 
     /// Fired by a notification or background refresh for one schedule: honours its "only when plugged in".
     func scheduledPreheat(scheduleID: PreheatSchedule.ID?) async {
-        let schedule = schedules.first { $0.id == scheduleID }
-        if schedule?.onlyWhenPluggedIn ?? true {
+        // Only for a schedule that still exists and is on: a reminder or wake-up left over from one
+        // deleted or switched off must not start the car (it used to, as if it were a default).
+        guard let schedule = schedules.first(where: { $0.id == scheduleID }), schedule.isEnabled else { return }
+        if schedule.onlyWhenPluggedIn {
             await refreshStatus()
             if status?.isPluggedIn == false { return }
         }

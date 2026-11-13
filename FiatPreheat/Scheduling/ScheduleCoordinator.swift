@@ -143,8 +143,13 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
         UserDefaults.standard.set(start, forKey: firedKey)
     }
 
-    private func preheatFromNotification(_ notification: UNNotification) async {
+    /// A tap on the reminder itself (not Start now) only starts the car while the reminder is new:
+    /// one tapped later from Notification Center just opens Klar.
+    private static let tapWindow: TimeInterval = 15 * 60
+
+    private func preheatFromNotification(_ notification: UNNotification, tapped: Bool = false) async {
         guard notification.request.identifier.hasPrefix(Self.requestPrefix) else { return }
+        if tapped, Date().timeIntervalSince(notification.date) > Self.tapWindow { return }
         let start = Calendar.current.dateInterval(of: .minute, for: notification.date)?.start ?? notification.date
         guard !Self.alreadyFired(start) else { return }
         Self.markFired(start)
@@ -183,6 +188,7 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
             await Self.lock()
             return
         }
-        await preheatFromNotification(response.notification)
+        await preheatFromNotification(response.notification,
+                                      tapped: response.actionIdentifier == UNNotificationDefaultActionIdentifier)
     }
 }

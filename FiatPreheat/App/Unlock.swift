@@ -46,7 +46,13 @@ final class Unlock {
 
     /// Everything is open: bought, bought the paid app, or the sample car (which is for trying it all).
     var isUnlocked: Bool {
-        purchased || paidApp || (Demo.isActive && !UserDefaults.standard.bool(forKey: "demoLocked"))
+        if UserDefaults.standard.bool(forKey: "demoLocked") { return purchased }
+        #if DEBUG
+        // Builds installed from Xcode (the developer's own phone) have everything.
+        return true
+        #else
+        return purchased || paidApp || Demo.isActive
+        #endif
     }
 
     func allows(_ command: RemoteCommand) -> Bool {
