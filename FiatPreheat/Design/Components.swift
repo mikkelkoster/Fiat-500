@@ -63,6 +63,8 @@ private struct GlassSurface<S: Shape>: ViewModifier {
 
 private struct OnCardKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
+    /// The home page on a short screen: lower buttons so the gauge gets the room.
+    @Entry var homeCompact = false
     /// Set by `cardSurface()` for the controls drawn on a card.
     var onCard: Bool {
         get { self[OnCardKey.self] }

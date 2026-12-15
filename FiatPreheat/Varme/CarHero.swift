@@ -14,6 +14,7 @@ struct CarHero: View {
     /// The light behind the name. The home screen draws it itself, fixed, so it stays put while
     /// the page is pulled down to refresh.
     var drawsLight = true
+    var titleSize: CGFloat = 42
 
 
     var body: some View {
@@ -65,7 +66,7 @@ struct CarHero: View {
                 }
                 .frame(height: 44)
                 // A long name shrinks to fit one line rather than running under the car.
-                Text(carName).font(V.sora(42, .ultraLight)).tracking(-1.2).foregroundStyle(V.text)
+                Text(carName).font(V.sora(titleSize, .ultraLight)).tracking(-1.2).foregroundStyle(V.text)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .padding(.top, 2)
 

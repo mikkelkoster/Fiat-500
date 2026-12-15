@@ -333,20 +333,30 @@ struct WhereToSheet: View {
         if routing {
             VStack { Spacer(); ProgressView().tint(V.text); Spacer() }.frame(maxWidth: .infinity)
         } else if let plan = currentPlan {
-            VStack(spacing: 12) {
-                EstimateCard(estimate: plan.estimate, caption: "\(distanceText(plan.distanceKm)) · \(durationText(plan.time))",
-                             note: note(plan.estimate, now: plan.soc))
-                RouteMap(route: plan.route)
-                    .frame(maxHeight: .infinity)
-                    .frame(minHeight: 90)
-                if !activitiesOn { activitiesOff }
-                navAppPicker
-                if !Unlock.shared.isUnlocked {
-                    Text("Following trips live is part of Klar's subscription.")
-                        .font(V.label).foregroundStyle(V.textMuted)
+            let estimate = EstimateCard(estimate: plan.estimate, caption: "\(distanceText(plan.distanceKm)) · \(durationText(plan.time))",
+                                        note: note(plan.estimate, now: plan.soc))
+            GeometryReader { geo in
+                // A wide sheet (an iPhone Duo opened up): the numbers and buttons beside a tall map,
+                // rather than one card stretched across the whole width.
+                if geo.size.width > 560 {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 12) {
+                            estimate
+                            Spacer(minLength: 0)
+                            planActions(item)
+                        }
+                        .frame(width: min(360, geo.size.width * 0.45))
+                        RouteMap(route: plan.route).frame(maxHeight: .infinity)
+                    }
+                } else {
+                    VStack(spacing: 12) {
+                        estimate
+                        RouteMap(route: plan.route)
+                            .frame(maxHeight: .infinity)
+                            .frame(minHeight: 90)
+                        planActions(item)
+                    }
                 }
-                VButton(title: "Start trip", icon: "navigation-arrow", glass: true) { start(item) }
-                VButton(title: "Change destination", prominent: false, height: 52) { changeDestination() }
             }
         } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -358,6 +368,17 @@ struct WhereToSheet: View {
                 VButton(title: "Change destination", prominent: false, height: 52) { changeDestination() }
             }
         }
+    }
+
+    @ViewBuilder private func planActions(_ item: MKMapItem) -> some View {
+        if !activitiesOn { activitiesOff }
+        navAppPicker
+        if !Unlock.shared.isUnlocked {
+            Text("Following trips live is part of Klar's subscription.")
+                .font(V.label).foregroundStyle(V.textMuted)
+        }
+        VButton(title: "Start trip", icon: "navigation-arrow", glass: true) { start(item) }
+        VButton(title: "Change destination", prominent: false, height: 52) { changeDestination() }
     }
 
     private func note(_ estimate: ArrivalEstimate, now: Double) -> String {

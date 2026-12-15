@@ -27,7 +27,7 @@ struct HomeScreen: View {
     private static let lightHeight: CGFloat = 196
 
     /// On a short screen (an iPhone Duo's outer screen, or opened up) the header gives up the air under the name.
-    private static let compactHeroHeight: CGFloat = 108
+    private static let compactHeroHeight: CGFloat = 86
 
     /// How far to pull before letting go refreshes.
     private let pullThreshold: CGFloat = 64
@@ -52,6 +52,8 @@ struct HomeScreen: View {
                     page(wide: wide, heroHeight: heroHeight)
                     ScrollView { page(wide: wide, heroHeight: heroHeight) }.scrollIndicators(.hidden)
                 }
+                // A short screen (the closed iPhone Duo) gives the gauge the room: a smaller name, lower buttons.
+                .environment(\.homeCompact, geo.size.height < 720)
                 .offset(y: refreshing ? 64 : pull)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: refreshing)
                 .contentShape(Rectangle())
@@ -148,8 +150,9 @@ struct HomeScreen: View {
                     .overlay(alignment: .top) {
                         if reportDays == nil || TripTracker.shared.isActive, showsTrip { tripPill.padding(12) }
                     }
+                    // Ends where the lock slider ends.
                     .padding(.leading, V.gutter)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
                     .frame(minHeight: 300)
                 VStack(spacing: V.cardGap) {
                     hero(height: heroHeight)
@@ -180,7 +183,7 @@ struct HomeScreen: View {
             .frame(minHeight: Self.gaugeHeight * 0.6, maxHeight: Self.gaugeHeight * 1.9)
             .overlay {
                 GeometryReader { g in
-                    let scale = min(1.6, max(0.6, g.size.height * 0.85 / Self.gaugeHeight))
+                    let scale = min(1.6, max(0.6, g.size.height * 0.98 / Self.gaugeHeight))
                     // Laid out narrower, so it is no wider than its room once scaled up.
                     gauges.frame(width: g.size.width / scale)
                         .scaleEffect(scale)
@@ -250,7 +253,8 @@ struct HomeScreen: View {
             onSettings: { sheet = .settings },
             cars: model.vehicles.map { v in (v.vin, v.vin == model.selectedVIN ? model.carName : (model.savedName(for: v) ?? v.nickname ?? v.model ?? String(localized: "Car"))) },
             onSwitchCar: { vin in Task { await model.switchCar(to: vin) } },
-            drawsLight: false
+            drawsLight: false,
+            titleSize: height < Self.heroHeight ? 34 : 42
         )
     }
 
@@ -489,7 +493,8 @@ struct HomeScreen: View {
     @ViewBuilder private var weatherCreditContent: some View {
         if model.showsAppleWeather {
             Link(destination: model.weatherLegalURL) {
-                HStack(spacing: 6) {
+                // On the mark's baseline: an image's baseline is its bottom edge.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let mark = model.weatherAttribution?.combinedMarkDarkURL {
                         AsyncImage(url: mark) { image in
                             image.resizable().scaledToFit()
@@ -631,7 +636,7 @@ struct HomeScreen: View {
                 }
             }
             .padding(.horizontal, 18)
-            .frame(height: 48)
+            .modifier(CompactHeight(regular: 48, compact: 44))
             .glassCapsule(tint: nil)
             .contentShape(Capsule())
         }
@@ -701,7 +706,7 @@ struct HomeScreen: View {
                     Text("Schedule").font(V.sora(14)).foregroundStyle(V.text)
                 }
             }
-            .frame(maxWidth: .infinity).frame(height: 78)
+            .frame(maxWidth: .infinity).modifier(CompactHeight(regular: 78, compact: 62))
             .glassTile()
             .contentShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
         }
@@ -1134,6 +1139,7 @@ struct GaugePager<Content: View>: View {
 /// heating capsule, the flame turns into a spinner and then a breathing dot, the words slide
 /// to the left and Stop grows in from the right. Every step is the same view, so it morphs.
 struct HeatControl: View {
+    @Environment(\.homeCompact) private var compact
     enum Phase: Equatable { case idle, connecting, starting, running, stopping }
     let phase: Phase
     let minutesLeft: Int
@@ -1162,7 +1168,7 @@ struct HeatControl: View {
                         removal: .scale(scale: 0.8, anchor: .trailing).combined(with: .opacity)))
             }
         }
-        .frame(height: 60)
+        .frame(height: compact ? 52 : 60)
         .opacity(active || canStart ? 1 : 0.5)
         .animation(Self.morph, value: phase)
         .animation(.easeOut(duration: 0.25), value: canStart)
@@ -1213,7 +1219,7 @@ struct HeatControl: View {
             .padding(.trailing, active ? 100 : 0)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 60)
+        .frame(height: compact ? 52 : 60)
         .contentShape(Capsule())
     }
 
@@ -1273,7 +1279,18 @@ struct HeatControl: View {
 
 // MARK: - Action tile
 
+/// A height that drops on a short screen. HomeScreen sets `homeCompact` for what it draws, so its
+/// own views read it through this rather than from HomeScreen's environment, which doesn't have it.
+struct CompactHeight: ViewModifier {
+    @Environment(\.homeCompact) private var compact
+    let regular: CGFloat
+    let compact_: CGFloat
+    init(regular: CGFloat, compact: CGFloat) { self.regular = regular; self.compact_ = compact }
+    func body(content: Content) -> some View { content.frame(height: compact ? compact_ : regular) }
+}
+
 struct ActionTile: View {
+    @Environment(\.homeCompact) private var compact
     /// `alert`: something left open (the boot unlocked); red, and a tap closes it.
     enum State { case idle, active, alert, pending, unavailable }
     let icon: String
@@ -1301,7 +1318,7 @@ struct ActionTile: View {
             .padding(.horizontal, 4)
             .foregroundStyle(state == .active ? V.amber : state == .alert ? V.danger : state == .pending ? V.textMuted : state == .unavailable ? V.textFaint : V.text)
             .animation(.spring(duration: 0.4, bounce: 0.1), value: state)
-            .frame(maxWidth: .infinity).frame(height: 78)
+            .frame(maxWidth: .infinity).frame(height: compact ? 62 : 78)
             .glassTile(tint: state == .active ? V.amber : state == .alert ? V.danger : nil)
             .contentShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
         }
