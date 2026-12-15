@@ -150,7 +150,8 @@ struct HomeScreen: View {
             // Opened up: the car on a map beside the same page as on the phone.
             HStack(spacing: 0) {
                 HomeMap(location: model.location, rangeKm: model.rangeKm, useMiles: model.useMiles,
-                        locationError: model.locationError) { sheet = .find }
+                        locationError: model.locationError,
+                        destination: TripTracker.shared.isActive ? TripTracker.shared.plan?.coordinate : nil) { sheet = .find }
                     // Where to belongs with the map: planning a trip from where the car is.
                     .overlay(alignment: .top) {
                         if reportDays == nil || TripTracker.shared.isActive, showsTrip { tripPill.padding(12) }

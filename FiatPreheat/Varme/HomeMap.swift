@@ -9,7 +9,11 @@ struct HomeMap: View {
     let rangeKm: Double?
     let useMiles: Bool
     var locationError: String? = nil
+    /// Where a trip under way is going: drawn with its road from the car.
+    var destination: CLLocationCoordinate2D? = nil
     let onOpen: () -> Void
+
+    @State private var route: MKPolyline?
 
     /// Roads are longer than a straight line: the ring stops short of the full range.
     private static let straightLineShare = 0.7
@@ -24,6 +28,15 @@ struct HomeMap: View {
                                 .foregroundStyle(V.positive.opacity(0.08))
                                 .stroke(V.positive.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                         }
+                        if let route {
+                            MapPolyline(route).stroke(V.cool, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        }
+                        if let destination {
+                            Annotation("", coordinate: destination) {
+                                Circle().fill(V.cool).frame(width: 34, height: 34)
+                                    .overlay(PhIcon(name: "map-pin", size: 18).foregroundStyle(V.ground))
+                            }
+                        }
                         Annotation("", coordinate: location.coordinate) {
                             Circle().fill(V.text).frame(width: 40, height: 40)
                                 .overlay(PhIcon(name: "car", size: 20).foregroundStyle(V.ground))
@@ -34,7 +47,7 @@ struct HomeMap: View {
                     .colorScheme(.dark)
                     // The whole panel is one button; the map itself doesn't pan here.
                     .allowsHitTesting(false)
-                    .id("\(location.latitude),\(location.longitude),\(rangeKm ?? 0)")
+                    .id("\(location.latitude),\(location.longitude),\(rangeKm ?? 0),\(destination?.latitude ?? 0),\(route == nil)")
                 } else {
                     V.surface
                     Text(locationError ?? String(localized: "Loading the last known position…"))
@@ -54,6 +67,15 @@ struct HomeMap: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Find car")
+        .task(id: "\(location?.latitude ?? 0),\(location?.longitude ?? 0),\(destination?.latitude ?? 0),\(destination?.longitude ?? 0)") {
+            route = nil
+            guard let car = location?.coordinate, let destination else { return }
+            let request = MKDirections.Request()
+            request.source = MKMapItem(placemark: MKPlacemark(coordinate: car))
+            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: destination))
+            request.transportType = .automobile
+            route = try? await MKDirections(request: request).calculate().routes.first?.polyline
+        }
     }
 
     private var radius: CLLocationDistance? {
@@ -69,6 +91,13 @@ struct HomeMap: View {
 
     /// The ring with a little room around it, or the street around the car when there's no range.
     private func region(around location: CarLocation) -> MKCoordinateRegion {
+        if let destination {
+            // The car, the destination and the road between them, with room for the pins.
+            var rect = MKMapRect(origin: MKMapPoint(location.coordinate), size: MKMapSize(width: 0, height: 0))
+                .union(MKMapRect(origin: MKMapPoint(destination), size: MKMapSize(width: 0, height: 0)))
+            if let route { rect = rect.union(route.boundingMapRect) }
+            return MKCoordinateRegion(rect.insetBy(dx: -rect.width * 0.2 - 2000, dy: -rect.height * 0.2 - 2000))
+        }
         guard let radius else { return location.region }
         return MKCoordinateRegion(center: location.coordinate, latitudinalMeters: radius * 2.3, longitudinalMeters: radius * 2.3)
     }
