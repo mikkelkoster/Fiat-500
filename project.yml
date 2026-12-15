@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "1.3.2"
-    CURRENT_PROJECT_VERSION: "18"
+    MARKETING_VERSION: "1.3.3"
+    CURRENT_PROJECT_VERSION: "19"
     # Set your Apple developer team here (or in Xcode › Signing & Capabilities).
     DEVELOPMENT_TEAM: YRGB65TR3L
 targets:

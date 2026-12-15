@@ -21,7 +21,7 @@ struct HomeScreen: View {
 
     /// The gauge at its natural size, and the header above it.
     private static let gaugeHeight: CGFloat = 200
-    private static let heroHeight: CGFloat = 176
+    private static let heroHeight: CGFloat = 142
     /// The light behind the name reaches a little further down than the header itself.
     private static let lightHeight: CGFloat = 196
 
@@ -32,7 +32,7 @@ struct HomeScreen: View {
     /// The gauge grows into the room the screen has, up to 60 % larger; smaller iPhones get it
     /// a little smaller than natural rather than pushing the slider off the screen.
     private static func gaugeScale(screenHeight: CGFloat) -> CGFloat {
-        min(1.6, max(0.85, (screenHeight - aroundGauge - 16) / (gaugeHeight + 5)))
+        min(1.6, max(0.6, (screenHeight - aroundGauge - 16) / (gaugeHeight + 5)))
     }
 
     /// How far to pull before letting go refreshes.
@@ -47,55 +47,13 @@ struct HomeScreen: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
-            // The page fits the screen, so it doesn't scroll: it only moves when pulled down to refresh.
+            // The page only moves when pulled down to refresh.
             GeometryReader { geo in
-                VStack(spacing: V.cardGap) {
-                    let scale = Self.gaugeScale(screenHeight: geo.size.height + geo.safeAreaInsets.top)
-                    hero
-                    Spacer(minLength: 0)
-                    // No picture of the car: the gauge is the hero, with the facts under it.
-                    gauges.scaleEffect(scale).frame(height: Self.gaugeHeight * scale)
-                        // A day-old report isn't how the car is now: the numbers step back.
-                        .opacity(reportDays != nil ? 0.45 : 1)
-                    VStack(spacing: 2) {
-                        factsRow
-                        weatherCredit
-                    }
-                    .padding(.top, 4)
-                    Spacer(minLength: 0)
-                    if let since = reportDays, !TripTracker.shared.isActive {
-                        // An estimate from a month-old charge would be wrong, so the warning takes its place.
-                        staleCard(since: since).padding(.horizontal, V.gutter)
-                    } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
-                    HStack(spacing: 10) {
-                        // Under way the car's own controls run the cabin; the arrival card has the room.
-                        if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
-                        if canChargeNow, !driving { chargeButton.transition(.scale.combined(with: .opacity)) }
-                    }
-                    .animation(.easeOut(duration: 0.25), value: canChargeNow)
-                    .animation(.easeOut(duration: 0.25), value: driving)
-                    .onChange(of: driving, initial: true) { _, now in if now { model.preheatEndedByDriving() } }
-                    .padding(.horizontal, V.gutter)
-                    actionTiles.padding(.horizontal, V.gutter)
-                    Group {
-                        if driving {
-                            // Under way: no locking from the road, and the last report says nothing about now.
-                            DrivingBar().transition(.blurReplace)
-                        } else {
-                            // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
-                            UnlockSlider(locked: model.lockKnown ? model.status?.isLocked : nil,
-                                         checking: model.wakeState == .waking,
-                                         pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
-                                         busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
-                                // The full slide is the confirmation; no question on top of it.
-                                pro { Task { await model.perform(unlock ? .unlock : .lock) } }
-                            }
-                            .transition(.blurReplace)
-                        }
-                    }
-                    .animation(.easeOut(duration: 0.3), value: driving)
-                    .padding(.horizontal, V.gutter)
-                    .padding(.bottom, 8)
+                // The page fits the screen, so it normally doesn't scroll; where it can't fit, it scrolls.
+                let scale = Self.gaugeScale(screenHeight: geo.size.height)
+                ViewThatFits(in: .vertical) {
+                    page(scale: scale)
+                    ScrollView { page(scale: scale) }.scrollIndicators(.hidden)
                 }
                 .offset(y: refreshing ? 64 : pull)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: refreshing)
@@ -115,7 +73,6 @@ struct HomeScreen: View {
                         }
                 )
             }
-            .ignoresSafeArea(edges: .top)
             // On top of the page, just under the Dynamic Island, in the gap the pull opens.
             refreshWheel
         }
@@ -181,6 +138,58 @@ struct HomeScreen: View {
     }
 
     // MARK: Pieces
+
+    /// The page itself. On a short screen (an iPhone Duo's outer screen, landscape on its inner one)
+    /// it scrolls instead, so the slider at the bottom is never cut off.
+    private func page(scale: CGFloat) -> some View {
+        VStack(spacing: V.cardGap) {
+            hero
+            Spacer(minLength: 0)
+            // No picture of the car: the gauge is the hero, with the facts under it.
+            gauges.scaleEffect(scale).frame(height: Self.gaugeHeight * scale)
+                // A day-old report isn't how the car is now: the numbers step back.
+                .opacity(reportDays != nil ? 0.45 : 1)
+            VStack(spacing: 2) {
+                factsRow
+                weatherCredit
+            }
+            .padding(.top, 4)
+            Spacer(minLength: 0)
+            if let since = reportDays, !TripTracker.shared.isActive {
+                // An estimate from a month-old charge would be wrong, so the warning takes its place.
+                staleCard(since: since).padding(.horizontal, V.gutter)
+            } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
+            HStack(spacing: 10) {
+                // Under way the car's own controls run the cabin; the arrival card has the room.
+                if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
+                if canChargeNow, !driving { chargeButton.transition(.scale.combined(with: .opacity)) }
+            }
+            .animation(.easeOut(duration: 0.25), value: canChargeNow)
+            .animation(.easeOut(duration: 0.25), value: driving)
+            .onChange(of: driving, initial: true) { _, now in if now { model.preheatEndedByDriving() } }
+            .padding(.horizontal, V.gutter)
+            actionTiles.padding(.horizontal, V.gutter)
+            Group {
+                if driving {
+                    // Under way: no locking from the road, and the last report says nothing about now.
+                    DrivingBar().transition(.blurReplace)
+                } else {
+                    // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
+                    UnlockSlider(locked: model.lockKnown ? model.status?.isLocked : nil,
+                                 checking: model.wakeState == .waking,
+                                 pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
+                                 busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
+                        // The full slide is the confirmation; no question on top of it.
+                        pro { Task { await model.perform(unlock ? .unlock : .lock) } }
+                    }
+                    .transition(.blurReplace)
+                }
+            }
+            .animation(.easeOut(duration: 0.3), value: driving)
+            .padding(.horizontal, V.gutter)
+            .padding(.bottom, 8)
+        }
+    }
 
     private var hero: some View {
         CarHero(
