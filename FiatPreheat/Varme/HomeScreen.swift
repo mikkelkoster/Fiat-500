@@ -1312,10 +1312,10 @@ struct ActionTile: View {
                 }
                 .frame(width: 26, height: 26)
                 Text(state == .pending ? busyTitle ?? title : title)
-                    .font(V.sora(14)).lineLimit(1).minimumScaleFactor(0.8)
+                    .font(V.sora(14)).lineLimit(1).minimumScaleFactor(0.7)
                     .contentTransition(.opacity)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 8)
             .foregroundStyle(state == .active ? V.amber : state == .alert ? V.danger : state == .pending ? V.textMuted : state == .unavailable ? V.textFaint : V.text)
             .animation(.spring(duration: 0.4, bounce: 0.1), value: state)
             .frame(maxWidth: .infinity).frame(height: compact ? 62 : 78)
