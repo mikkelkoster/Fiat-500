@@ -151,10 +151,10 @@ enum UconnectError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingAccount: String(localized: "Add your Fiat account in Settings first.")
+        case .missingAccount: String(localized: "Add your car brand account in Settings first.")
         case .loginFailed(let reason): String(localized: "Login failed: \(reason)")
         case .requestFailed(_, let body) where body.contains("SERVICE_NOT_SUPPORTED"):
-            String(localized: "Fiat says this car's subscription doesn't include that. It needs the My Remote package.")
+            String(localized: "The car brand says this car's subscription doesn't include that. It needs the brand's remote-services plan (My Remote or Uconnect Services).")
         case .requestFailed(let code, let body): String(localized: "Server returned \(code). \(String(body.prefix(200)))")
         case .commandRejected(let reason): String(localized: "The car rejected the command: \(reason)")
         case .unexpectedResponse(let detail): String(localized: "Unexpected response: \(String(detail.prefix(200)))")

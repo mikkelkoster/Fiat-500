@@ -873,6 +873,7 @@
       }
     },
     "Add your Fiat account in Settings first.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -890,6 +891,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi prima il tuo account Fiat nelle Impostazioni."
+          }
+        }
+      }
+    },
+    "Add your car brand account in Settings first.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilføj din bilmærkekonto i Indstillinger først."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade primero la cuenta de tu marca de coche en Ajustes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi prima l'account della casa automobilistica in Impostazioni."
           }
         }
       }
@@ -3122,6 +3145,7 @@
       }
     },
     "Fiat says this car's subscription doesn't include that. It needs the My Remote package.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -3900,6 +3924,7 @@
       }
     },
     "Klar shows what the car last sent to Fiat, and your car hasn't sent anything since %@.\n\nThe usual reason is that the My Remote subscription has run out. Check it in the Fiat app or on your Fiat account.\n\nIf My Remote is active and the Fiat app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a Fiat dealer can check it.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -3917,6 +3942,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Klar mostra ciò che l'auto ha inviato per ultimo a Fiat, e la tua auto non ha inviato nulla dalle %@.\n\nIl motivo più comune è che l'abbonamento My Remote è scaduto. Controllalo nell'app Fiat o nel tuo account Fiat.\n\nSe My Remote è attivo e l'app Fiat mostra gli stessi dati vecchi, la connessione dell'auto si è interrotta. Guidare spesso la ripristina; altrimenti può controllarla un concessionario Fiat."
+          }
+        }
+      }
+    },
+    "Klar shows what the car last sent to the car brand, and your car hasn't sent anything since %@.\n\nThe usual reason is that the remote-services subscription (My Remote or Uconnect Services) has run out. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar viser det, bilen sidst sendte til bilmærket, og din bil har ikke sendt noget siden %@.\n\nDen almindelige årsag er, at abonnementet på fjerntjenester (My Remote eller Uconnect Services) er udløbet. Tjek det i bilmærkets app eller på din konto.\n\nHvis det er aktivt, og bilmærkets app viser de samme gamle tal, er bilens forbindelse faldet ud. Ofte hjælper det at køre en tur i bilen. Gør det ikke, kan et værksted undersøge den."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar muestra lo último que el coche envió a la marca, y tu coche no ha enviado nada desde %@.\n\nEl motivo habitual es que la suscripción a los servicios remotos (My Remote o Uconnect Services) ha caducado. Compruébalo en la app o en la cuenta de tu marca.\n\nSi está activa y la app de la marca muestra los mismos datos antiguos, se ha perdido la conexión del coche. Conducirlo suele restablecerla; si no, un concesionario puede revisarlo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar mostra l'ultimo dato che l'auto ha inviato alla casa automobilistica, e la tua auto non ha inviato nulla dal %@.\n\nIl motivo più comune è che l'abbonamento ai servizi da remoto (My Remote o Uconnect Services) sia scaduto. Controllalo nell'app o nell'account della tua casa automobilistica.\n\nSe è attivo e l'app della casa mostra gli stessi dati vecchi, la connessione dell'auto è caduta. Guidare l'auto spesso la ripristina; altrimenti può controllarla un'officina."
           }
         }
       }
@@ -7414,6 +7461,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "La batteria si esaurisce circa %@ prima dell'arrivo. Ricarica lungo il percorso."
+          }
+        }
+      }
+    },
+    "The car brand says this car's subscription doesn't include that. It needs the brand's remote-services plan (My Remote or Uconnect Services).": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilmærket siger, at bilens abonnement ikke omfatter det. Det kræver bilmærkets fjerntjenester (My Remote eller Uconnect Services)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La marca indica que la suscripción de este coche no incluye eso. Hace falta el plan de servicios remotos de la marca (My Remote o Uconnect Services)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La casa automobilistica indica che l'abbonamento di questa auto non lo include. Serve il piano di servizi da remoto del marchio (My Remote o Uconnect Services)."
           }
         }
       }

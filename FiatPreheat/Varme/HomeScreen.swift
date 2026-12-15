@@ -281,7 +281,7 @@ struct HomeScreen: View {
         .alert("The car isn't reporting", isPresented: $staleInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Klar shows what the car last sent to Fiat, and your car hasn't sent anything since \(since).\n\nThe usual reason is that the My Remote subscription has run out. Check it in the Fiat app or on your Fiat account.\n\nIf My Remote is active and the Fiat app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a Fiat dealer can check it.")
+            Text("Klar shows what the car last sent to the car brand, and your car hasn't sent anything since \(since).\n\nThe usual reason is that the remote-services subscription (My Remote or Uconnect Services) has run out. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.")
         }
     }
 
