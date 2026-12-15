@@ -61,7 +61,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import dk.koster.klar.AppGraph
 import dk.koster.klar.R
+import dk.koster.klar.core.Brand
+import dk.koster.klar.model.DemoOptions
 import dk.koster.klar.core.RemoteCommand
 import dk.koster.klar.model.Availability
 import dk.koster.klar.model.CarController
@@ -88,7 +91,17 @@ private const val CLIMATE_LOW_SOC = 20.0
 /** CarAlerts.lowVolts: under this the 12 V battery shows in red. */
 private const val LOW_VOLTS = 12.0
 
-private enum class Sheet { FIND, SETTINGS, SCHEDULE, UNLOCK }
+private enum class Sheet { FIND, SETTINGS, SCHEDULE, UNLOCK, TRIP, TRIPS }
+
+private fun sheetNamed(name: String?): Sheet? = when (name) {
+    "find" -> Sheet.FIND
+    "schedule" -> Sheet.SCHEDULE
+    "settings" -> Sheet.SETTINGS
+    "unlock" -> Sheet.UNLOCK
+    "trip" -> Sheet.TRIP
+    "trips" -> Sheet.TRIPS
+    else -> null
+}
 
 /**
  * The one screen: the car's name, battery and range on a swipeable gauge, Climate, the action
@@ -96,20 +109,27 @@ private enum class Sheet { FIND, SETTINGS, SCHEDULE, UNLOCK }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(controller: CarController, state: CarState, unlock: UnlockController, notifier: Notifier, alerts: CarAlerts, initialSheet: String? = null) {
+fun HomeScreen(
+    controller: CarController,
+    state: CarState,
+    unlock: UnlockController,
+    notifier: Notifier,
+    alerts: CarAlerts,
+    graph: AppGraph,
+    initialSheet: String? = null,
+    demo: DemoOptions? = null,
+    requestedSheet: String? = null,
+    onRequestHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val unlockState by unlock.state.collectAsStateWithLifecycle()
-    var sheet by remember {
-        mutableStateOf(
-            when (initialSheet) {
-                "find" -> Sheet.FIND
-                "schedule" -> Sheet.SCHEDULE
-                "settings" -> Sheet.SETTINGS
-                "unlock" -> Sheet.UNLOCK
-                else -> null
-            },
-        )
+    val trip by graph.trips.state.collectAsStateWithLifecycle()
+    var sheet by remember { mutableStateOf(sheetNamed(initialSheet)) }
+    // The trip notification, tapped while Klar was open.
+    LaunchedEffect(requestedSheet) {
+        sheetNamed(requestedSheet)?.let { sheet = it }
+        if (requestedSheet != null) onRequestHandled()
     }
     var toast by remember { mutableStateOf<ToastItem?>(null) }
     var confirmLowClimate by remember { mutableStateOf(false) }
@@ -205,7 +225,15 @@ fun HomeScreen(controller: CarController, state: CarState, unlock: UnlockControl
                     Hero(controller, state, now, compact = minHeight < 720.dp, onSettings = { sheet = Sheet.SETTINGS })
                     Gauges(state, now, Modifier.weight(1f).graphicsLayer { alpha = if (Texts.reportDays(state, now)) 0.45f else 1f })
                     Facts(state)
-                    Controls(controller, state, now, onClimate = ::startClimate, onFind = { sheet = Sheet.FIND }, onSchedule = { pro { sheet = Sheet.SCHEDULE } }, pro = ::pro)
+                    Controls(controller, state, now, onClimate = ::startClimate, onFind = { sheet = Sheet.FIND }, onSchedule = { pro { sheet = Sheet.SCHEDULE } }, pro = ::pro) {
+                        val since = Texts.reportSince(state, now)
+                        when {
+                            // An estimate from a month-old charge would be wrong, so the warning takes its place.
+                            since != null && !trip.isActive -> StaleCard(since.first, since.second)
+                            state.needsBrandPlan -> PackageCard(state.brand ?: Brand.FIAT)
+                            state.status?.stateOfCharge != null -> TripPill(trip, compact = minHeight < 720.dp) { sheet = Sheet.TRIP }
+                        }
+                    }
                 }
             }
         }
@@ -240,10 +268,17 @@ fun HomeScreen(controller: CarController, state: CarState, unlock: UnlockControl
 
     val askNotifications = rememberNotificationAsk(notifier)
     when (sheet) {
-        Sheet.FIND -> FindCarSheet(controller, state, now, onDismiss = { sheet = null }, pro = ::pro)
-        Sheet.SETTINGS -> SettingsSheet(controller, state, unlockState, alerts, notifier, now, onUnlock = { sheet = Sheet.UNLOCK }, onDismiss = { sheet = null })
+        Sheet.FIND -> FindCarSheet(controller, state, now, onDismiss = { sheet = null }, pro = ::pro, hasMap = graph.hasMapsKey)
+        Sheet.SETTINGS -> SettingsSheet(controller, state, unlockState, alerts, notifier, now, onUnlock = { sheet = Sheet.UNLOCK }, onTrips = { sheet = Sheet.TRIPS }, onDismiss = { sheet = null })
         Sheet.SCHEDULE -> ScheduleSheet(controller, state, onDismiss = { sheet = null }, askNotifications = askNotifications)
         Sheet.UNLOCK -> UnlockSheet(unlock, unlockState, now, onDismiss = { sheet = null })
+        Sheet.TRIP -> WhereToSheet(
+            controller, state, graph, unlock, now,
+            demo = demo,
+            onUnlock = { sheet = Sheet.UNLOCK },
+            onDismiss = { sheet = null },
+        )
+        Sheet.TRIPS -> TripsSheet(controller, state, onDismiss = { sheet = null })
         null -> Unit
     }
 }
@@ -368,8 +403,8 @@ private fun Facts(state: CarState) {
     val status = state.status
     val facts = buildList {
         val inside = status?.cabinTemperature
-        (inside ?: status?.outsideTemperature)?.let { c ->
-            val text = if (inside != null) stringResource(R.string.inside_temp, Texts.degrees(c)) else stringResource(R.string.outside_temp, Texts.degrees(c))
+        (inside ?: state.outsideTemperature)?.let { c ->
+            val text = if (inside != null) stringResource(R.string.inside_temp, Texts.degrees(c, state.useFahrenheit)) else stringResource(R.string.outside_temp, Texts.degrees(c, state.useFahrenheit))
             add(Triple(R.drawable.ph_thermometer, text, if (c < 5) V.cool else if (c > 25) V.heat else V.textMuted))
         }
         status?.odometerKm?.let { km ->
@@ -404,6 +439,7 @@ private fun Controls(
     onFind: () -> Unit,
     onSchedule: () -> Unit,
     pro: (() -> Unit) -> Unit,
+    card: @Composable () -> Unit = {},
 ) {
     // A car that doesn't list a command at all doesn't get its button.
     fun offers(command: RemoteCommand) = state.availability(command) != Availability.UNSUPPORTED
@@ -418,6 +454,7 @@ private fun Controls(
     } else state.isRunning(RemoteCommand.CHARGE_NOW)
 
     Column(Modifier.padding(horizontal = V.gutter), verticalArrangement = Arrangement.spacedBy(V.cardGap)) {
+        card()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (offers(RemoteCommand.PRECONDITION_ON)) {
                 // Stop works as soon as the car has the start command, even before it confirms.

@@ -60,12 +60,12 @@ import kotlin.coroutines.resume
  * Where the car last reported itself: Update to ask the car again, the position, Directions
  * (Google Maps, walking) and Flash lights.
  *
- * No map tiles yet: a map needs Google Maps' SDK and an API key (or another provider), a decision
- * for later. Until then a plain card shows the position and opens it in Google Maps.
+ * With a Google Maps API key built in, the position on a map. Without one, a plain card shows the
+ * position and opens it in Google Maps.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDismiss: () -> Unit, pro: (() -> Unit) -> Unit = { it() }) {
+fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDismiss: () -> Unit, pro: (() -> Unit) -> Unit = { it() }, hasMap: Boolean = false) {
     val context = LocalContext.current
     val location = state.location
     var address by remember { mutableStateOf<String?>(null) }
@@ -102,7 +102,9 @@ fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDis
                     .background(V.raised)
                     .border(1.dp, V.raised, RoundedCornerShape(V.radiusCard)),
             ) {
-                if (location != null) {
+                if (location != null && hasMap) {
+                    KlarMap(car = dk.koster.klar.core.LatLng(location.latitude, location.longitude), destination = null, line = emptyList(), modifier = Modifier.fillMaxSize())
+                } else if (location != null) {
                     PositionCard(location) { openInMaps(context, location, state.plate.ifEmpty { state.carName }) }
                 } else {
                     Text(

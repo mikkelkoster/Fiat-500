@@ -30,6 +30,8 @@ interface CarClient {
     /** Writes all of the car's timer slots; returns the correlation id to wait on. */
     suspend fun setCarSchedules(vin: String, service: ScheduleService, slots: List<Map<String, Any?>>): String =
         throw UnsupportedOperationException("setCarSchedules")
+    /** The eco-coaching trip list, as the brand sends it. */
+    suspend fun trips(vin: String): Map<String, Any?> = throw UnsupportedOperationException("trips")
 }
 
 class UconnectCarClient(private val client: UconnectClient) : CarClient {
@@ -46,6 +48,7 @@ class UconnectCarClient(private val client: UconnectClient) : CarClient {
     override suspend fun rawStatus(vin: String) = client.rawStatus(vin)
     override suspend fun setCarSchedules(vin: String, service: ScheduleService, slots: List<Map<String, Any?>>) =
         client.setCarSchedules(vin, service, slots)
+    override suspend fun trips(vin: String) = client.trips(vin)
 }
 
 /** The brand account (Keychain.swift's AccountStore): email, password, PIN, brand and region. */

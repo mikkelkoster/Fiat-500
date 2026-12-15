@@ -41,6 +41,16 @@ object Texts {
         return Duration.between(reported, now).toHours() >= 24
     }
 
+    /** When the report is over a day old: "yesterday" (true) or its date ("4 Nov"); otherwise null. */
+    fun reportSince(state: CarState, now: Instant): Pair<String, Boolean>? {
+        if (!reportDays(state, now)) return null
+        val reported = state.status?.let { it.reportedAt ?: it.updatedAt } ?: return null
+        val zone = ZoneId.systemDefault()
+        val day = reported.atZone(zone).toLocalDate()
+        if (day == now.atZone(zone).toLocalDate().minusDays(1)) return "" to true
+        return DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(day) to false
+    }
+
     /**
      * The numbers are only as new as the car's last report. Say that plainly: a fresh report is
      * "Updated", an old one "Reported", and over an hour old, how old.
@@ -65,11 +75,30 @@ object Texts {
         DateUtils.getRelativeTimeSpanString(at.toEpochMilli(), now.toEpochMilli(), DateUtils.MINUTE_IN_MILLIS).toString(),
     )
 
-    /** "4°" in the phone's own unit (°F in the US). */
-    fun degrees(celsius: Double): String {
-        val fahrenheit = Locale.getDefault().country in setOf("US", "LR", "MM")
+    /** "4°" in the owner's unit (°F by default in the US). */
+    fun degrees(celsius: Double, fahrenheit: Boolean): String {
         val v = if (fahrenheit) celsius * 9 / 5 + 32 else celsius
         return "${Math.round(v)}°"
+    }
+
+    /** "4.3 km" below 10, "47 km" above; in miles when the owner chose them. */
+    fun distance(km: Double, miles: Boolean): String {
+        val value = if (miles) km / 1.609 else km
+        val unit = if (miles) "mi" else "km"
+        return if (value < 10) "%.1f %s".format(Locale.getDefault(), value, unit) else "%,d %s".format(Locale.getDefault(), Math.round(value), unit)
+    }
+
+    /** "44 min", "1 hr, 5 min": the phone's own words for a duration. */
+    fun duration(seconds: Double): String {
+        val total = Math.round(seconds / 60).toInt().coerceAtLeast(1)
+        val h = total / 60
+        val m = total % 60
+        val format = android.icu.text.MeasureFormat.getInstance(Locale.getDefault(), android.icu.text.MeasureFormat.FormatWidth.SHORT)
+        val parts = buildList {
+            if (h > 0) add(android.icu.util.Measure(h, android.icu.util.MeasureUnit.HOUR))
+            if (m > 0 || h == 0) add(android.icu.util.Measure(m, android.icu.util.MeasureUnit.MINUTE))
+        }
+        return format.formatMeasures(*parts.toTypedArray())
     }
 
     /** Below this, unplugged, a refused climate is most likely the car saving its charge for driving. */

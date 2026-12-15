@@ -46,6 +46,7 @@ class Notifier(context: Context) : AlertPoster {
                 NotificationChannel(CHANNEL_ALERTS, app.getString(R.string.alerts), NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(CHANNEL_SCHEDULES, app.getString(R.string.schedule), NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(CHANNEL_WORK, app.getString(R.string.climate), NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_TRIP, app.getString(R.string.trip), NotificationManager.IMPORTANCE_LOW),
             ),
         )
     }
@@ -93,7 +94,7 @@ class Notifier(context: Context) : AlertPoster {
         .setPriority(NotificationCompat.PRIORITY_LOW).setSilent(true).build()
 
     private fun builder(channel: String, title: String, body: String) = NotificationCompat.Builder(app, channel)
-        .setSmallIcon(R.drawable.ph_car)
+        .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -141,6 +142,7 @@ class Notifier(context: Context) : AlertPoster {
         const val CHANNEL_ALERTS = "alerts"
         const val CHANNEL_SCHEDULES = "schedules"
         const val CHANNEL_WORK = "work"
+        const val CHANNEL_TRIP = "trip"
         const val ACTION_LOCK = "dk.koster.klar.action.LOCK"
         const val ACTION_START = "dk.koster.klar.action.START_NOW"
         const val TRIAL_ID = "trial-reminder"

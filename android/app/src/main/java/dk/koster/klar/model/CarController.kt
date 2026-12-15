@@ -2,7 +2,11 @@ package dk.koster.klar.model
 
 import dk.koster.klar.core.Brand
 import dk.koster.klar.core.CarTimerSlot
+import dk.koster.klar.core.JsonValue
 import dk.koster.klar.core.KlarText
+import dk.koster.klar.core.LatLng
+import dk.koster.klar.core.Trip
+import dk.koster.klar.core.Weather
 import dk.koster.klar.core.OperationResult
 import dk.koster.klar.core.PreheatSchedule
 import dk.koster.klar.core.RemoteCommand
@@ -43,7 +47,8 @@ import kotlin.time.Duration.Companion.seconds
  * Also the schedules and the car's own timers (writing Klar's schedules into the car's slots),
  * the alerts on each status read, and the paid gate on commands.
  *
- * Not ported yet (later steps): trips, widgets, the weather and waking a sleeping car on refresh.
+ * Also the car's trip list, the weather where it stands and the owner's settings (name, plate,
+ * units, PIN). Not ported: widgets and waking a sleeping car on refresh.
  *
  * @param scope where work runs that must outlive the screen that asked for it (a status read
  *   started before the app went to the background still lands).
@@ -63,6 +68,12 @@ class CarController(
     private val allows: (RemoteCommand, Boolean) -> Boolean = { _, _ -> true },
     private val alerts: CarAlerts? = null,
     private val reminders: ScheduleReminders? = null,
+    /** Every fresh status, for the trip learning. */
+    private val onStatus: (VehicleStatus) -> Unit = {},
+    /** The outside temperature where the car stands, for cars that don't report it. */
+    private val weather: Weather? = null,
+    /** Temperatures in °F until the owner chooses (the phone's region). */
+    private val fahrenheitByDefault: Boolean = false,
 ) {
     /** The few words the model itself says (localised by the app). */
     data class Texts(
@@ -108,6 +119,7 @@ class CarController(
         const val LAST_PREHEAT = "lastPreheatStart"
         const val SAMPLE = "sampleCar"
         const val SCHEDULES = "schedules"
+        const val USE_FAHRENHEIT = "useFahrenheit"
     }
 
     // MARK: Start
@@ -121,6 +133,9 @@ class CarController(
                 hasAccount = account != null,
                 vehicles = vehicles ?: emptyList(),
                 useMiles = settings.getBoolean(Keys.USE_MILES) ?: false,
+                useFahrenheit = settings.getBoolean(Keys.USE_FAHRENHEIT) ?: fahrenheitByDefault,
+                brand = account?.brand,
+                email = account?.email,
                 lastPreheatStart = settings.getString(Keys.LAST_PREHEAT)?.toLongOrNull()?.let(Instant::ofEpochMilli),
                 schedules = savedSchedules(),
             )
@@ -159,7 +174,10 @@ class CarController(
                 hasAccount = true,
                 isDemo = true,
                 isSample = sample,
-                vehicles = Demo.vehicles,
+                vehicles = Demo.vehicles(options),
+                brand = Brand.FIAT,
+                email = Demo.account.email,
+                weatherCelsius = 3.0,
                 selectedVin = Demo.vehicle.vin,
                 // The sample is no particular car; the screenshot demo keeps its 500e.
                 plate = if (sample) "VARME" else "ED 35079",
@@ -267,7 +285,7 @@ class CarController(
         accounts.save(account)
         this.account = account
         saveVehicles(found)
-        update { it.copy(hasAccount = true, vehicles = found) }
+        update { it.copy(hasAccount = true, vehicles = found, brand = account.brand, email = account.email) }
         if (current.selectedVin == null || found.none { it.vin == current.selectedVin }) select(found.firstOrNull()?.vin)
         if (settings.getString(Keys.OWNER_NAME) == null) client.ownerFirstName?.let { settings.putString(Keys.OWNER_NAME, it) }
         val name = current.carName
@@ -288,7 +306,7 @@ class CarController(
             settings.remove(Keys.SAMPLE)
             demo = null
             update {
-                CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, schedules = savedSchedules())
+                CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, useFahrenheit = it.useFahrenheit, schedules = savedSchedules())
             }
             rescheduleReminders()
             return
@@ -300,7 +318,7 @@ class CarController(
         settings.remove(Keys.VIN)
         for (key in settings.keys()) if (key.startsWith("status.")) settings.remove(key)
         lockOverride = null
-        update { CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, schedules = it.schedules) }
+        update { CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, useFahrenheit = it.useFahrenheit, schedules = it.schedules) }
         rescheduleReminders()
     }
 
@@ -362,6 +380,8 @@ class CarController(
         settings.putString("status.$vin", json.encodeToString(VehicleStatus.serializer(), fresh))
         learnFullRange()
         alerts?.evaluate(fresh, current.carName, rangeText(), now())
+        onStatus(fresh)
+        if (weather != null) scope.launch { loadWeather() }
     }
 
     /** "208 km" (or miles), for the alerts. */
@@ -427,6 +447,7 @@ class CarController(
         try {
             val location = client.location(vin)
             update { it.copy(location = location, locationError = null) }
+            if (weather != null) scope.launch { loadWeather() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -477,6 +498,71 @@ class CarController(
             error != null -> RefreshOutcome.Failed(error)
             else -> RefreshOutcome.Ok
         }
+    }
+
+    // MARK: Settings
+
+    fun setCarName(name: String) {
+        update { it.copy(carName = name) }
+        if (demo == null) settings.putString(carKey(Keys.CAR_NAME, current.selectedVin), name)
+    }
+
+    fun setPlate(plate: String) {
+        val upper = plate.uppercase(Locale.getDefault())
+        update { it.copy(plate = upper) }
+        if (demo == null) settings.putString(carKey(Keys.PLATE, current.selectedVin), upper)
+    }
+
+    fun setUseMiles(on: Boolean) {
+        update { it.copy(useMiles = on) }
+        settings.putBoolean(Keys.USE_MILES, on)
+    }
+
+    fun setUseFahrenheit(on: Boolean) {
+        update { it.copy(useFahrenheit = on) }
+        settings.putBoolean(Keys.USE_FAHRENHEIT, on)
+    }
+
+    /** The owner changed the PIN in the brand's app: keep the new one (commands are signed with it). */
+    suspend fun changePin(pin: String) {
+        val a = account ?: return
+        if (demo != null) return
+        val changed = a.copy(pin = pin)
+        accounts.save(changed)
+        account = changed
+        client.setAccount(changed)
+    }
+
+    // MARK: Trips
+
+    /** The brand's trip list as it came, for the owner to copy when the app can't read part of it. */
+    var lastTripsReply: String? = null
+        private set
+
+    suspend fun loadTrips(): List<Trip> {
+        val vin = current.selectedVin
+        if (!current.hasAccount || vin == null) return emptyList()
+        if (demo != null) return Demo.trips(now())
+        client.setAccount(account)
+        val reply = client.trips(vin)
+        lastTripsReply = runCatching { JsonValue.stringify(reply) }.getOrNull()
+        return Trip.list(reply)
+    }
+
+    // MARK: Weather
+
+    private var weatherFetchedAt: Instant? = null
+
+    /** The weather where the car is parked, when the car doesn't say; at most every 15 minutes. */
+    suspend fun loadWeather() {
+        val w = weather ?: return
+        if (demo != null || current.status?.outsideTemperature != null) return
+        val at = current.location ?: return
+        val last = weatherFetchedAt
+        if (last != null && java.time.Duration.between(last, now()).seconds < 15 * 60) return
+        weatherFetchedAt = now()
+        val celsius = runCatching { w.temperature(LatLng(at.latitude, at.longitude)) }.getOrNull() ?: return
+        update { it.copy(weatherCelsius = celsius) }
     }
 
     // MARK: Commands

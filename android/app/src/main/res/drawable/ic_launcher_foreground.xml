@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The iOS icon's gauge: a green arc three quarters round, the rest in grey, and the white knob
+     where the charge ends. Inside the adaptive icon's 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M80.09,52.96 A26.4,26.4 0 0,1 72.67,75.67"
+        android:strokeColor="#FF3A3A40"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M35.33,75.67 A26.4,26.4 0 1,1 80.09,52.96"
+        android:strokeColor="#FF4ADE80"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFF2F2F2"
+        android:pathData="M75.19,52.96 a4.9,4.9 0 1,0 9.8,0 a4.9,4.9 0 1,0 -9.8,0 z" />
+</vector>

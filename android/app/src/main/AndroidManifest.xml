@@ -10,10 +10,23 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Expedited work (a scheduled start, Lock from a notification) is a short foreground service on Android 11 and older. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- A trip under way: the distance left and the arrival from the phone's position, asked for at Start trip.
+         Only while the trip runs, in a foreground service the owner started; never in the background otherwise. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Google Maps and Waze, for handing the route over (package visibility, Android 11+). -->
+    <queries>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+    </queries>
 
     <application
         android:name=".KlarApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Klar">
@@ -26,6 +39,12 @@
             </intent-filter>
         </activity>
 
+        <!-- The trip under way: follows the position while the owner drives with Google Maps or Waze in front. -->
+        <service
+            android:name=".background.TripService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <receiver android:name=".background.ScheduleAlarmReceiver" android:exported="false" />
         <receiver android:name=".background.NotificationActionReceiver" android:exported="false" />
         <receiver android:name=".background.RescheduleReceiver" android:exported="true">
@@ -37,6 +56,9 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Empty unless MAPS_API_KEY is set in local.properties; with no key no map is drawn. -->
+        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${MAPS_API_KEY}" />
     </application>
 
 </manifest>

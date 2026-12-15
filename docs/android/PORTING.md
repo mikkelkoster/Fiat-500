@@ -61,4 +61,21 @@ Line counts as of Dec 2026. "Port" = rewrite in Kotlin with the same behaviour (
    Not done: grandfathered/one-time unlock (never sold on Android), server-side purchase
    verification, Play free-trial offers (the trial is local, so it restarts on reinstall),
    Settings beyond subscription + alerts + sign out (step 4).
-4. Widgets, trips, arrival estimate; later Wear OS / Android Auto.
+4. Trips, arrival estimate, maps, settings, home cards, icon, release build.
+   Done: `core/Trips.kt` (ArrivalEstimate, TripPlan, Geo) and `core/Routing.kt` behind a
+   `Routing` interface: `GoogleRouting` (Places autocomplete + details, Routes API, only when
+   `MAPS_API_KEY` is in local.properties) or `StraightLineRouting` (the phone's Geocoder, the
+   straight line × 1.3 — the iOS fallback's factor — and an assumed 40–70 km/h by length; the
+   sheet says the figure is approximate). `model/TripTracker` + `TripLearning` (arrival rules,
+   learned correction, short-trip pooling) with the iOS tests ported. Where to → estimate →
+   Start trip opens Google Maps or Waze; a location foreground service (`TripService`, only
+   while a trip runs, asked for at Start trip; no background-location permission) keeps the
+   arrival charge in an ongoing notification instead of a Live Activity. Trips list, full
+   Settings (name, plate, km/mi, °C/°F, car numbers, account + PIN, per-app language on 13+,
+   support/privacy, version), stale-report and brand-package cards, weather from Open-Meteo
+   when the car has no outside temperature, maps-compose maps in Find car and the trip when a
+   key exists, adaptive + themed launcher icon and notification icon, R8 release build with
+   upload-key signing from local.properties (debug-key fallback). Release steps:
+   `docs/android/RELEASE.md`.
+   Not done: widgets, Wear OS, Android Auto (later); re-routing during a trip only with Google
+   routing; trip learning is checked against the iOS maths, not yet on a real drive.

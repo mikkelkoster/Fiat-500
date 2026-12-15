@@ -4,7 +4,21 @@ import android.app.Activity
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.util.Log
+import android.content.pm.PackageManager
+import android.os.Build
 import dk.koster.klar.background.AlertWork
+import dk.koster.klar.background.AndroidPositionFollower
+import dk.koster.klar.background.GeocoderLookup
+import dk.koster.klar.core.GoogleRouting
+import dk.koster.klar.core.OkHttpSession
+import dk.koster.klar.core.OpenMeteoWeather
+import dk.koster.klar.core.Routing
+import dk.koster.klar.core.StraightLineRouting
+import dk.koster.klar.model.Demo
+import dk.koster.klar.model.TripLearning
+import dk.koster.klar.model.TripTracker
+import java.security.MessageDigest
+import java.util.Locale
 import dk.koster.klar.background.AndroidAlertTexts
 import dk.koster.klar.background.Notifier
 import dk.koster.klar.background.ScheduleAlarms
@@ -63,6 +77,9 @@ class AppGraph(private val app: Application) {
 
     val alerts = CarAlerts(settings, notifier, AndroidAlertTexts(app), log)
 
+    /** What finished trips have taught about how much this car really uses. */
+    val learning = TripLearning(settings)
+
     val unlock = UnlockController(
         billing = billing,
         settings = settings,
@@ -94,6 +111,32 @@ class AppGraph(private val app: Application) {
         allows = { command, demo -> unlock.allows(command, demo) },
         alerts = alerts,
         reminders = reminders,
+        onStatus = { s -> learning.carReported(s.stateOfCharge, s.isCharging, s.reportedAt ?: s.updatedAt) },
+        weather = OpenMeteoWeather(OkHttpSession()),
+        fahrenheitByDefault = Locale.getDefault().country in setOf("US", "LR", "MM"),
+    )
+
+    /** A Google Maps key is built in: real routes, place search and map tiles. */
+    val hasMapsKey: Boolean = BuildConfig.MAPS_API_KEY.isNotBlank()
+
+    private val realRouting: Routing by lazy {
+        if (hasMapsKey) GoogleRouting(BuildConfig.MAPS_API_KEY, OkHttpSession(), androidPackage = app.packageName, androidCert = signingSha1(app))
+        else StraightLineRouting(GeocoderLookup(app))
+    }
+
+    /** The sample car searches a fixed list of places and asks nobody for routes. */
+    private val demoRouting = StraightLineRouting(Demo.placeLookup)
+
+    val routing: Routing get() = if (controller.state.value.isDemo) demoRouting else realRouting
+
+    val trips = TripTracker(
+        car = controller,
+        settings = settings,
+        learning = learning,
+        scope = scope,
+        routing = { routing },
+        follower = { if (controller.state.value.isDemo) null else AndroidPositionFollower(app) },
+        log = { line -> Log.i("KlarTrip", line) },
     )
 
     private val starting = Mutex()
@@ -127,3 +170,15 @@ class AppGraph(private val app: Application) {
         unlock.updateTrialReminder()
     }
 }
+
+/** The app's signing certificate as Google's API-key restriction wants it (SHA-1, hex, no colons). */
+private fun signingSha1(app: Application): String? = runCatching {
+    val pm = app.packageManager
+    val cert = if (Build.VERSION.SDK_INT >= 28) {
+        pm.getPackageInfo(app.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners?.firstOrNull()
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getPackageInfo(app.packageName, PackageManager.GET_SIGNATURES).signatures?.firstOrNull()
+    } ?: return null
+    MessageDigest.getInstance("SHA-1").digest(cert.toByteArray()).joinToString("") { "%02X".format(it) }
+}.getOrNull()

@@ -1,6 +1,9 @@
 package dk.koster.klar.model
 
 import dk.koster.klar.core.CarLocation
+import dk.koster.klar.core.Place
+import dk.koster.klar.core.PlaceLookup
+import dk.koster.klar.core.Trip
 import dk.koster.klar.core.PreheatSchedule
 import dk.koster.klar.core.RemoteCommand
 import dk.koster.klar.core.TripMeter
@@ -18,6 +21,7 @@ import java.time.Instant
  *       [--es demoScreen home|find|charging|preheating|onboarding] [--es demoSoc 24] \
  *       [--ez demoUnlocked true] [--ez demoUnplugged true] [--ez demoLoading true] [--es demoLock unknown]
  *       [--es demoScreen schedule|unlock|settings] [--ez demoLocked true] [--ez demoNoProducts true] [--ez demoOtherTimer true]
+ *       [--es demoScreen trip|trips] [--es demoDestination Roskilde] [--ez demoStartTrip true] [--ez demoNoPlan true]
  */
 data class DemoOptions(
     /** Launched as the demo (`-preheatDemo`), not chosen on the welcome screen. */
@@ -38,6 +42,12 @@ data class DemoOptions(
     val noProducts: Boolean = false,
     /** A timer set in the car that isn't Klar's (iOS `-demoOtherTimer`). */
     val otherTimer: Boolean = false,
+    /** With `demoScreen trip`: plans a trip to one of [Demo.places] (iOS `-demoDestination`). */
+    val destination: String? = null,
+    /** And starts it as if tapped, with no maps app (iOS `demoStartTrip`). */
+    val startTrip: Boolean = false,
+    /** The brand's remote-control plan is off: the controls are listed but disabled (the package card). */
+    val noPlan: Boolean = false,
 )
 
 object Demo {
@@ -47,6 +57,37 @@ object Demo {
 
     /** A second car, to show switching. */
     val vehicles = listOf(vehicle, Vehicle(vin = "ZARNAAG00R0000000", nickname = null, model = "Alfa Romeo Junior Elettrica", services = allServices))
+
+    /** Without the brand's plan, the car lists only reading the battery; the commands are switched off. */
+    fun vehicles(options: DemoOptions): List<Vehicle> {
+        if (!options.noPlan) return vehicles
+        val reading = listOf(RemoteCommand.DEEP_REFRESH.rawValue)
+        return listOf(vehicle.copy(services = reading, disabledServices = allServices - reading.toSet())) + vehicles.drop(1)
+    }
+
+    fun trips(now: Instant): List<Trip> {
+        val day = 86_400L
+        return listOf(
+            Trip(0, now.minusSeconds(3 * 3600), 14.2, 24.0, 13.1, 82.0),
+            Trip(1, now.minusSeconds(day + 5 * 3600), 38.6, 41.0, 15.8, 74.0),
+            Trip(2, now.minusSeconds(day + 9 * 3600), 6.1, 13.0, 17.4, 69.0),
+            Trip(3, now.minusSeconds(3 * day), 92.3, 68.0, 16.2, 88.0),
+        )
+    }
+
+    /** Where the sample car can go: the search finds these, nothing is looked up anywhere. */
+    val places = listOf(
+        Place("Roskilde Domkirke", "Domkirkepladsen 3, 4000 Roskilde", 55.6427, 12.0805),
+        Place("Helsingør Station", "Jernbanevej 2, 3000 Helsingør", 56.0352, 12.6118),
+        Place("Odense Banegård", "Østre Stationsvej 27, 5000 Odense", 55.4017, 10.3871),
+        Place("Aarhus Rådhus", "Rådhuspladsen 2, 8000 Aarhus", 56.1530, 10.2030),
+        Place("Tivoli", "Vesterbrogade 3, 1630 København", 55.6737, 12.5681),
+    )
+
+    val placeLookup = PlaceLookup { query, _ ->
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) emptyList() else places.filter { it.name.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }
+    }
 
     fun status(options: DemoOptions, now: Instant): VehicleStatus {
         val charging = options.screen == "charging"

@@ -1,5 +1,6 @@
 package dk.koster.klar.model
 
+import dk.koster.klar.core.Brand
 import dk.koster.klar.core.CarLocation
 import dk.koster.klar.core.CarTimerSlot
 import dk.koster.klar.core.PreheatSchedule
@@ -73,7 +74,22 @@ data class CarState(
     val carKeepsTimers: Boolean = false,
     /** Timers switched on in the car that aren't Klar's schedules, as of the last look. */
     val otherCarTimers: List<CarTimerSlot.Info> = emptyList(),
+    /** The signed-in account's brand and email, for Settings (never the password or PIN). */
+    val brand: Brand? = null,
+    val email: String? = null,
+    /** Temperatures in °F rather than °C. */
+    val useFahrenheit: Boolean = false,
+    /** Outside at the car from Open-Meteo, for cars that don't report it themselves. */
+    val weatherCelsius: Double? = null,
 ) {
+    /** Outside the car in °C: the car's own reading, else the weather at its last position. */
+    val outsideTemperature: Double? get() = status?.outsideTemperature ?: weatherCelsius
+
+    /** The brand's remote-control plan is off for this car: commands it lists but can't use. */
+    val needsBrandPlan: Boolean
+        get() = availability(RemoteCommand.LOCK) == Availability.NEEDS_SUBSCRIPTION ||
+            availability(RemoteCommand.PRECONDITION_ON) == Availability.NEEDS_SUBSCRIPTION
+
     /** The schedules Klar starts itself: switched on and not kept by the car. */
     val reminderSchedules: List<PreheatSchedule> get() = schedules.filter { it.isEnabled && it.id !in schedulesInCar }
 

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The iOS icon's ground (FiatPreheat/Resources/Assets.xcassets/AppIcon): near-black, with the
+     gauge's green glow as a soft ring around where the arc sits. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="57"
+                android:gradientRadius="64">
+                <item android:offset="0" android:color="#FF0A0B0D" />
+                <item android:offset="0.26" android:color="#FF0C1110" />
+                <item android:offset="0.42" android:color="#FF17402A" />
+                <item android:offset="0.50" android:color="#FF143322" />
+                <item android:offset="0.70" android:color="#FF0F1714" />
+                <item android:offset="1" android:color="#FF0E0F11" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
