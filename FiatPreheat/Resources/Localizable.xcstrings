@@ -6006,6 +6006,50 @@
         }
       }
     },
+    "Reach: %lld km": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rækkevidde: %lld km"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcance: %lld km"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autonomia: %lld km"
+          }
+        }
+      }
+    },
+    "Reach: %lld mi": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rækkevidde: %lld mi"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcance: %lld mi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autonomia: %lld mi"
+          }
+        }
+      }
+    },
     "Reading…": {
       "localizations": {
         "da": {

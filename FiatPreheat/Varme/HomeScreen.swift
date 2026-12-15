@@ -44,7 +44,7 @@ struct HomeScreen: View {
             // The page only moves when pulled down to refresh.
             GeometryReader { geo in
                 // The page fits the screen, so it normally doesn't scroll; where it can't fit, it scrolls.
-                // A wide screen (an iPhone Duo opened up) puts the gauge beside the controls.
+                // A wide screen (an iPhone Duo opened up) puts a map beside the page.
                 let wide = geo.size.width > 640 && geo.size.width > geo.size.height * 1.2
                 let heroHeight = geo.size.height < 720 ? Self.compactHeroHeight : Self.heroHeight
                 ViewThatFits(in: .vertical) {
@@ -135,25 +135,29 @@ struct HomeScreen: View {
 
     // MARK: Pieces
 
-    /// The page itself: one column, or on a wide screen the gauge on the left and the controls on
-    /// the right. Where even that can't fit, it scrolls, so the slider is never cut off.
+    /// The page itself: one column, or on a wide screen the same column beside a map of the car. Where even that can't fit, it scrolls, so the slider is never cut off.
     @ViewBuilder
     private func page(wide: Bool, heroHeight: CGFloat) -> some View {
         if wide {
-            VStack(spacing: 0) {
-                hero(height: heroHeight)
-                HStack(alignment: .bottom, spacing: 0) {
-                    VStack(spacing: V.cardGap) {
-                        gaugeArea
-                        facts
+            // Opened up: the car on a map beside the same page as on the phone.
+            HStack(spacing: 0) {
+                HomeMap(location: model.location, rangeKm: model.rangeKm, useMiles: model.useMiles,
+                        locationError: model.locationError) { sheet = .find }
+                    // Where to belongs with the map: planning a trip from where the car is.
+                    .overlay(alignment: .top) {
+                        if reportDays == nil || TripTracker.shared.isActive, showsTrip { tripPill.padding(12) }
                     }
-                    .frame(maxWidth: .infinity)
-                    VStack(spacing: V.cardGap) {
-                        Spacer(minLength: 0)
-                        controls
-                    }
-                    .frame(maxWidth: .infinity)
+                    .padding(.leading, V.gutter)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 300)
+                VStack(spacing: V.cardGap) {
+                    hero(height: heroHeight)
+                    gaugeArea
+                    facts
+                    Spacer(minLength: 0)
+                    controls(trip: false)
                 }
+                .frame(width: 420)
             }
             .padding(.bottom, 8)
         } else {
@@ -162,7 +166,7 @@ struct HomeScreen: View {
                 gaugeArea
                 facts
                 Spacer(minLength: 0)
-                controls
+                controls()
             }
             .padding(.bottom, 8)
         }
@@ -196,13 +200,13 @@ struct HomeScreen: View {
         .padding(.top, 4)
     }
 
-    /// The buttons and the lock slider.
+    /// The buttons and the lock slider; with `trip`, Where to above them (beside a map it sits on the map).
     @ViewBuilder
-    private var controls: some View {
+    private func controls(trip: Bool = true) -> some View {
         if let since = reportDays, !TripTracker.shared.isActive {
             // An estimate from a month-old charge would be wrong, so the warning takes its place.
             staleCard(since: since).padding(.horizontal, V.gutter)
-        } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
+        } else if trip, showsTrip { tripPill.padding(.horizontal, V.gutter) }
         HStack(spacing: 10) {
             // Under way the car's own controls run the cabin; the arrival card has the room.
             if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
