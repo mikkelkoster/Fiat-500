@@ -1,0 +1,647 @@
+--- a/FiatPreheat/App/Unlock.swift
++++ b/FiatPreheat/App/Unlock.swift
+@@ -2,83 +2,102 @@
+ import Observation
+ import StoreKit
+ import UIKit
++import UserNotifications
+ 
+ /// Klar is free to download and to try with the owner's own car: everything to look at (battery,
+-/// range, where the car is, trips, widgets, alerts), planning a trip with the arrival charge, and
+-/// one trip followed live in CarPlay. One purchase, no subscription, unlocks everything that
+-/// controls the car: climate, schedules, locking, lights, the boot, charging, and following trips.
++/// range, where the car is, trips, widgets, alerts) and planning a trip with the arrival charge.
++/// A subscription (monthly or yearly) unlocks everything that controls the car: climate,
++/// schedules, locking, lights, the boot, charging, and following trips. Everyone gets all of it
++/// free for the first 14 days, with no sign-up, to see what it is worth.
+ ///
+-/// Klar 1.0 and 1.1 were sold as paid apps. Anyone whose first download was one of those builds
+-/// has everything, with no purchase: the App Store's signed app transaction says which build that was.
++/// Two groups keep everything for good, with no subscription:
++/// - Klar 1.0 and 1.1 were sold as paid apps. Anyone whose first download was one of those builds
++///   has everything: the App Store's signed app transaction says which build that was.
++/// - Klar 1.2 sold a one-time unlock (`productID`). It is no longer for sale, and nothing in Klar
++///   offers it, but whoever bought it keeps it: the App Store still reports the purchase.
+ @MainActor
+ @Observable
+ final class Unlock {
+     static let shared = Unlock()
+ 
++    /// The one-time unlock from 1.2, no longer for sale. Kept so Restore purchase and the
++    /// entitlements still recognise those who bought it.
+     static let productID = "dk.koster.varme.unlock"
++    /// The subscriptions, in one subscription group.
++    static let monthlyID = "dk.koster.varme.plus.monthly"
++    static let yearlyID = "dk.koster.varme.plus.yearly"
++    nonisolated static let subscriptionIDs: Set<String> = [monthlyID, yearlyID]
++
+     /// The paid app was builds 1–4 (1.0 and 1.1); 1.2 starts at build 10, so a resubmitted 1.1
+     /// still counts. `originalAppVersion` is the build number (CFBundleVersion) on iOS.
+     nonisolated static let lastPaidBuild = 9
+-    /// Trips followed live before Start trip needs the unlock.
+-    static let freeTrips = 1
++    /// Days with everything open, counted from the first launch of the version that has the subscription.
++    nonisolated static let trialDays = 14
++    private static let trialReminderID = "trial-reminder"
+ 
+     /// Commands anyone may send: stopping the climate, waking the car for fresh numbers, asking where it is.
+     static let freeCommands: Set<RemoteCommand> = [.preconditionOff, .deepRefresh, .locate]
+ 
+     private(set) var purchased: Bool { didSet { defaults.set(purchased, forKey: Keys.purchased) } }
+     private(set) var paidApp: Bool { didSet { defaults.set(paidApp, forKey: Keys.paidApp) } }
+-    private(set) var product: Product?
++    private(set) var subscribed: Bool { didSet { defaults.set(subscribed, forKey: Keys.subscribed) } }
++    private(set) var monthly: Product?
++    private(set) var yearly: Product?
+     private(set) var busy = false
+     private(set) var message: String?
++    /// When the free days began. Kept in the Keychain, which survives deleting and reinstalling the app.
++    private(set) var trialStart: Date
+ 
+     private let defaults = UserDefaults.standard
+     private var updates: Task<Void, Never>?
++    private var productsLoaded = false
+ 
+     private enum Keys {
+         static let purchased = "unlock.purchased"
+         static let paidApp = "unlock.paidApp"
+-        static let tripsUsed = "unlock.tripsUsed"
++        static let subscribed = "unlock.subscribed"
++        static let trialStart = "unlock.trialStart"
+     }
+ 
+     private init() {
+         purchased = defaults.bool(forKey: Keys.purchased)
+         paidApp = defaults.bool(forKey: Keys.paidApp)
++        subscribed = defaults.bool(forKey: Keys.subscribed)
++        let saved = TrialStore.load() ?? defaults.object(forKey: Keys.trialStart) as? Date
++        trialStart = saved ?? .now
++        if saved == nil { TrialStore.save(trialStart) }
++        defaults.set(trialStart, forKey: Keys.trialStart)
+     }
+ 
+-    /// Everything is open: bought, bought the paid app, or the sample car (which is for trying it all).
++    /// Everything is open: subscribed, bought, bought the paid app, or the sample car (which is for trying it all).
+     var isUnlocked: Bool {
+-        if UserDefaults.standard.bool(forKey: "demoLocked") { return purchased }
++        if UserDefaults.standard.bool(forKey: "demoLocked") { return purchased || subscribed }
+         #if DEBUG
+         // Builds installed from Xcode (the developer's own phone) have everything.
+         return true
+         #else
+-        return purchased || paidApp || Demo.isActive
++        return purchased || paidApp || subscribed || inTrial || Demo.isActive
+         #endif
+     }
+ 
+-    /// Bought (or the paid app), as opposed to open for another reason (the sample car, a build
+-    /// from Xcode). Settings offers the purchase until this is true, so App Review can find it on
+-    /// the sample car.
+-    var owned: Bool { purchased || paidApp }
++    /// Whole days of free use left, counting today; 0 once they are over.
++    var trialDaysLeft: Int { Self.trialDaysLeft(start: trialStart, now: .now) }
++    var inTrial: Bool { trialDaysLeft > 0 }
+ 
++    /// Paid for in some way (or the paid app), as opposed to open for another reason (the sample
++    /// car, a build from Xcode). Settings offers the purchase until this is true, so App Review
++    /// can find it on the sample car.
++    var owned: Bool { ownsForever || subscribed }
++
++    /// The old one-time unlock or the paid app: open for good, nothing to renew or cancel.
++    var ownsForever: Bool { purchased || paidApp }
++
+     func allows(_ command: RemoteCommand) -> Bool {
+         isUnlocked || Self.freeCommands.contains(command)
+     }
+ 
+-    var freeTripsLeft: Int { max(0, Self.freeTrips - defaults.integer(forKey: Keys.tripsUsed)) }
+-    var canStartTrip: Bool { isUnlocked || freeTripsLeft > 0 }
+-
+-    /// Counts a trip started on the free version.
+-    func tripStarted() {
+-        guard !isUnlocked else { return }
+-        defaults.set(defaults.integer(forKey: Keys.tripsUsed) + 1, forKey: Keys.tripsUsed)
+-    }
+-
+-    /// The price as the App Store shows it in the owner's country, e.g. "€7.99".
+-    var price: String? { product?.displayPrice }
+-
+     /// Call once at launch: listens for purchases made elsewhere (another device, Ask to Buy,
+-    /// a refund) and checks what this Apple Account owns.
++    /// a renewal, a refund) and checks what this Apple Account owns.
+     func start() {
+         guard updates == nil else { return }
+         // A family member's purchase can reach this phone while Klar sits in the background;
+@@ -93,17 +112,21 @@
+                 await self?.refresh()
+             }
+         }
+-        Task { await refresh(); await loadProduct() }
++        Task { await refresh(); await loadProducts() }
+     }
+ 
+-    func loadProduct() async {
+-        guard product == nil else { return }
+-        product = try? await Product.products(for: [Self.productID]).first
++    func loadProducts() async {
++        guard !productsLoaded else { return }
++        guard let found = try? await Product.products(for: Self.subscriptionIDs.sorted()) else { return }
++        productsLoaded = true
++        monthly = found.first { $0.id == Self.monthlyID }
++        yearly = found.first { $0.id == Self.yearlyID }
+     }
+ 
+-    /// Reads the purchase and the original download from the App Store's signed records.
++    /// Reads the purchases and the original download from the App Store's signed records.
+     func refresh() async {
+         var owns = false
++        var subscribedNow = false
+         var seen: [String] = []
+         for await entitlement in Transaction.currentEntitlements {
+             switch entitlement {
+@@ -111,20 +134,40 @@
+                 // .purchased (this Apple Account) or .familyShared (a family member's purchase):
+                 // both unlock. Logged so support can tell which one a phone has.
+                 seen.append("\(transaction.productID) \(transaction.ownershipType.rawValue)\(transaction.revocationDate == nil ? "" : " revoked")")
+-                if transaction.productID == Self.productID, transaction.revocationDate == nil { owns = true }
++                guard transaction.revocationDate == nil else { continue }
++                if transaction.productID == Self.productID { owns = true }
++                if Self.isSubscription(productID: transaction.productID) { subscribedNow = true }
+             case .unverified(let transaction, let error):
+                 seen.append("\(transaction.productID) unverified: \(error.localizedDescription)")
+             }
+         }
+-        if owns != purchased || !seen.isEmpty {
+-            KlarLog.add("unlock: entitlements [\(seen.joined(separator: "; "))] owns \(owns)")
++        if owns != purchased || subscribedNow != subscribed || !seen.isEmpty {
++            KlarLog.add("unlock: entitlements [\(seen.joined(separator: "; "))] owns \(owns) subscribed \(subscribedNow)")
+         }
+         purchased = owns
++        subscribed = subscribedNow
+         if !paidApp, case .verified(let app)? = try? await AppTransaction.shared {
+             paidApp = Self.boughtAsPaidApp(originalAppVersion: app.originalAppVersion)
+         }
++        await updateTrialReminder()
+     }
+ 
++    /// One notice two days before the free days end, at 18:00, so the end is no surprise. Only if
++    /// notifications are already allowed (Klar doesn't ask for them just for this), and never for
++    /// someone who has paid.
++    private func updateTrialReminder() async {
++        let center = UNUserNotificationCenter.current()
++        center.removePendingNotificationRequests(withIdentifiers: [Self.trialReminderID])
++        guard !owned, let when = Self.trialReminderDate(start: trialStart), when > .now else { return }
++        let settings = await center.notificationSettings()
++        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
++        let content = UNMutableNotificationContent()
++        content.title = "Klar"
++        content.body = "Two days left of your free trial. Subscribe to keep climate, schedules and locking."
++        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: when.timeIntervalSinceNow, repeats: false)
++        try? await center.add(UNNotificationRequest(identifier: Self.trialReminderID, content: content, trigger: trigger))
++    }
++
+     /// The first download was a build sold as a paid app. The sandbox (TestFlight, Xcode) always
+     /// says "1.0", which is not a build number, so testers see the free version.
+     nonisolated static func boughtAsPaidApp(originalAppVersion: String) -> Bool {
+@@ -132,9 +175,32 @@
+         return build >= 1 && build <= lastPaidBuild
+     }
+ 
+-    func buy() async {
++    nonisolated static func trialDaysLeft(start: Date, now: Date) -> Int {
++        let left = start.addingTimeInterval(TimeInterval(trialDays) * 86_400).timeIntervalSince(now)
++        return left > 0 ? min(trialDays, Int((left / 86_400).rounded(.up))) : 0
++    }
++
++    /// 18:00 on the day two days before the free days end.
++    nonisolated static func trialReminderDate(start: Date, calendar: Calendar = .current) -> Date? {
++        guard let day = calendar.date(byAdding: .day, value: trialDays - 2, to: start) else { return nil }
++        return calendar.date(bySettingHour: 18, minute: 0, second: 0, of: day)
++    }
++
++    nonisolated static func isSubscription(productID: String) -> Bool {
++        subscriptionIDs.contains(productID)
++    }
++
++    /// How much cheaper a year is than twelve months, in whole percent; nil when it is not cheaper.
++    nonisolated static func yearlySavingPercent(monthly: Double, yearly: Double) -> Int? {
++        let full = monthly * 12
++        guard monthly > 0, yearly > 0, yearly < full else { return nil }
++        return Int(((full - yearly) / full * 100).rounded())
++    }
++
++    /// Buys the subscription the owner picked.
++    func buy(_ product: Product?) async {
+         message = nil
+-        await loadProduct()
++        if product == nil { await loadProducts() }
+         guard let product else {
+             message = "The App Store didn't answer. Check the connection and try again."
+             return
+@@ -145,7 +211,7 @@
+             switch try await product.purchase() {
+             case .success(.verified(let transaction)):
+                 await transaction.finish()
+-                purchased = true
++                if Self.isSubscription(productID: product.id) { subscribed = true }
+             case .success(.unverified):
+                 message = "The App Store couldn't confirm the purchase. Try Restore purchase."
+             case .pending:
+@@ -169,13 +235,50 @@
+             try await AppStore.sync()
+             await refresh()
+             if !owned {
+-                message = "No purchase found for this Apple Account. If someone in your family bought Klar, check that Purchase Sharing is on in Family Sharing, and that this iPhone uses your own Apple Account for Media & Purchases."
++                message = "No purchase or subscription found for this Apple Account. If someone in your family bought Klar, check that Purchase Sharing is on in Family Sharing, and that this iPhone uses your own Apple Account for Media & Purchases."
+             }
+         } catch {
+             message = error.localizedDescription
+         }
+     }
+ 
++    /// Opens the App Store's own screen to change or cancel the subscription.
++    func manageSubscription() async {
++        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene else { return }
++        try? await AppStore.showManageSubscriptions(in: scene)
++    }
++
+     /// What Siri, the Watch and Control Center say when the free version is asked to control the car.
+-    static let lockedMessage = "Climate, locking and lights are part of Klar's one-time unlock. Open Klar to unlock."
++    static let lockedMessage = "Climate, locking and lights are part of Klar's subscription. Open Klar to subscribe."
+ }
++
++/// The day the free days began, in the Keychain: it stays when the app is deleted, so reinstalling
++/// doesn't give another 14 days.
++private enum TrialStore {
++    private static let query: [String: Any] = [
++        kSecClass as String: kSecClassGenericPassword,
++        kSecAttrService as String: "dk.koster.varme.trial",
++        kSecAttrAccount as String: "start",
++    ]
++
++    static func load() -> Date? {
++        var request = query
++        request[kSecReturnData as String] = true
++        request[kSecMatchLimit as String] = kSecMatchLimitOne
++        var found: AnyObject?
++        guard SecItemCopyMatching(request as CFDictionary, &found) == errSecSuccess,
++              let data = found as? Data, let text = String(data: data, encoding: .utf8),
++              let seconds = TimeInterval(text) else { return nil }
++        return Date(timeIntervalSince1970: seconds)
++    }
++
++    static func save(_ date: Date) {
++        let data = Data(String(date.timeIntervalSince1970).utf8)
++        if SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
++            var add = query
++            add[kSecValueData as String] = data
++            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
++            SecItemAdd(add as CFDictionary, nil)
++        }
++    }
++}
+--- a/FiatPreheat/Varme/UnlockSheet.swift
++++ b/FiatPreheat/Varme/UnlockSheet.swift
+@@ -1,10 +1,20 @@
+ import SwiftUI
++import StoreKit
+ 
+-/// The one-time unlock: what it opens, the price from the App Store, Restore purchase.
++/// The unlock: what it opens, the two subscriptions with prices from the App Store, the renewal
++/// terms App Review requires, Restore purchase.
+ struct UnlockSheet: View {
+     @Environment(\.dismiss) private var dismiss
+     private var unlock = Unlock.shared
++    @State private var selection: Plan = .yearly
+ 
++    private enum Plan: CaseIterable {
++        case yearly, monthly
++    }
++
++    private let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
++    private let privacyURL = URL(string: "https://klar-car.vercel.app/privacy.html")!
++
+     private let features: [(icon: String, title: String, detail: String)] = [
+         ("navigation-arrow", "Charge on arrival in CarPlay", "Follow every trip right beside the map, on the Lock Screen and in the Dynamic Island."),
+         ("flame", "Climate", "Warm or cool the car from your iPhone, Apple Watch, Siri or Control Center."),
+@@ -12,14 +22,37 @@
+         ("lock", "Lock, unlock and the boot", "Slide to lock, or ask Siri. Flash the lights to spot the car."),
+     ]
+ 
++    private func product(for plan: Plan) -> Product? {
++        switch plan {
++        case .yearly: unlock.yearly
++        case .monthly: unlock.monthly
++        }
++    }
++
++    private var available: [Plan] { Plan.allCases.filter { product(for: $0) != nil } }
++    /// The picked plan, or the first one the App Store returned if the picked one is missing.
++    private var chosen: Plan? { available.contains(selection) ? selection : available.first }
++    private var chosenProduct: Product? { chosen.flatMap { product(for: $0) } }
++
++    private var savingPercent: Int? {
++        guard let monthly = unlock.monthly, let yearly = unlock.yearly else { return nil }
++        return Unlock.yearlySavingPercent(monthly: Double(truncating: monthly.price as NSDecimalNumber),
++                                          yearly: Double(truncating: yearly.price as NSDecimalNumber))
++    }
++
+     var body: some View {
+         VStack(spacing: 0) {
+-            VSheetHeader(eyebrow: "One-time purchase", title: "Unlock Klar") { dismiss() }
++            VSheetHeader(eyebrow: "Subscription", title: "Unlock Klar") { dismiss() }
+             ScrollView {
+                 VStack(alignment: .leading, spacing: 18) {
+-                    Text("Pay once and keep it. No subscription from Klar, and with Family Sharing everyone in the family can use it.")
++                    Text("Subscribe to control your car from Klar. Cancel any time. If you bought Klar before, you already have everything and don't need to do anything.")
+                         .font(V.body).foregroundStyle(V.textMuted)
+                         .fixedSize(horizontal: false, vertical: true)
++                    if unlock.inTrial {
++                        Text("Everything is open for \(unlock.trialDaysLeft) more \(unlock.trialDaysLeft == 1 ? "day" : "days"), free. Subscribe any time to keep it.")
++                            .font(V.label).foregroundStyle(V.amber)
++                            .fixedSize(horizontal: false, vertical: true)
++                    }
+                     VStack(spacing: 0) {
+                         ForEach(Array(features.enumerated()), id: \.offset) { index, feature in
+                             HStack(alignment: .top, spacing: 14) {
+@@ -52,18 +85,34 @@
+             .scrollBounceBehavior(.basedOnSize)
+ 
+             VStack(spacing: 12) {
++                if available.count > 1 {
++                    VStack(spacing: 8) {
++                        ForEach(available, id: \.self) { plan in
++                            if let product = product(for: plan) { planRow(plan, product) }
++                        }
++                    }
++                }
+                 if let message = unlock.message {
+                     Text(message).font(V.label).foregroundStyle(V.amber)
+                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                 }
+-                VButton(title: unlock.price.map { "Unlock for \($0)" } ?? "Unlock", loading: unlock.busy, glass: true) {
+-                    Task { await unlock.buy() }
++                VButton(title: buttonTitle, loading: unlock.busy, glass: true) {
++                    Task { await unlock.buy(chosenProduct) }
+                 }
+                 .disabled(unlock.busy)
+-                Button("Restore purchase") { Task { await unlock.restore() } }
+-                    .font(V.label).foregroundStyle(V.text)
+-                    .frame(height: 36)
+-                    .disabled(unlock.busy)
++                if let product = chosenProduct {
++                    Text(renewalTerms(product))
++                        .font(V.sora(11)).foregroundStyle(V.textFaint)
++                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
++                }
++                HStack(spacing: 18) {
++                    Button("Restore purchase") { Task { await unlock.restore() } }
++                        .disabled(unlock.busy)
++                    Link("Terms of Use", destination: termsURL)
++                    Link("Privacy Policy", destination: privacyURL)
++                }
++                .font(V.label).foregroundStyle(V.text)
++                .frame(minHeight: 36)
+                 Text("Your car brand’s My Remote or Uconnect plan is separate, and still needed.")
+                     .font(V.sora(12)).foregroundStyle(V.textFaint)
+                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+@@ -74,9 +123,51 @@
+         }
+         .background(V.surface.ignoresSafeArea())
+         .varmeSheet()
+-        .task { await unlock.loadProduct() }
++        .task { await unlock.loadProducts() }
+         .onChange(of: unlock.owned) { _, open in
+             if open { Haptics.tap(.medium); dismiss() }
+         }
+     }
++
++    private var buttonTitle: String {
++        guard let chosen, let product = chosenProduct else { return "Subscribe" }
++        switch chosen {
++        case .yearly: return "Subscribe · \(product.displayPrice) a year"
++        case .monthly: return "Subscribe · \(product.displayPrice) a month"
++        }
++    }
++
++    /// What App Review requires next to the buy button: price, period, renewal and how to cancel.
++    private func renewalTerms(_ product: Product) -> String {
++        let period = chosen == .yearly ? "year" : "month"
++        return "\(product.displayPrice) a \(period), charged to your Apple Account. Renews every \(period) until you cancel; cancel at least 24 hours before the period ends in Settings › Apple Account › Subscriptions."
++    }
++
++    private func planRow(_ plan: Plan, _ product: Product) -> some View {
++        let picked = chosen == plan
++        let title: String
++        let price: String
++        switch plan {
++        case .yearly: title = "Yearly"; price = "\(product.displayPrice) a year"
++        case .monthly: title = "Monthly"; price = "\(product.displayPrice) a month"
++        }
++        return Button { selection = plan } label: {
++            HStack(spacing: 10) {
++                Text(title).font(V.sora(15, .semibold)).foregroundStyle(V.text)
++                if plan == .yearly, let percent = savingPercent {
++                    Text("Save \(percent) %").font(V.sora(11, .semibold)).foregroundStyle(V.ground)
++                        .padding(.horizontal, 8).padding(.vertical, 3)
++                        .background(Capsule().fill(V.amber))
++                }
++                Spacer(minLength: 8)
++                Text(price).font(V.label).foregroundStyle(V.textMuted)
++            }
++            .padding(.horizontal, 14).frame(minHeight: 48)
++            .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
++            .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous)
++                .strokeBorder(picked ? V.amber : Color.clear, lineWidth: 1.5))
++        }
++        .buttonStyle(.plain)
++        .accessibilityAddTraits(picked ? .isSelected : [])
++    }
+ }
+--- a/FiatPreheat/Varme/SettingsSheet.swift
++++ b/FiatPreheat/Varme/SettingsSheet.swift
+@@ -238,20 +238,26 @@
+         return "\(value.formatted(.number.precision(.fractionLength(0)))) \(model.useMiles ? "mi" : "km")"
+     }
+ 
+-    /// The one-time unlock: bought (or the paid app), or the way to it and to Restore purchase.
++    /// The unlock: subscribed (with the way to manage it), bought or the paid app, or the way to subscribe.
+     private var unlockRow: some View {
+         let unlock = Unlock.shared
+         return HStack(spacing: 12) {
+             VStack(alignment: .leading, spacing: 2) {
+                 Text("Klar").font(V.body).foregroundStyle(V.text)
+-                Text(unlock.owned ? "Everything unlocked. Thank you."
++                Text(unlock.subscribed && !unlock.ownsForever ? "Subscription active. Thank you."
++                     : unlock.owned ? "Everything unlocked. Thank you."
+                      : Demo.isSample ? "Open on the sample car. Unlock to use it all with your own car."
++                     : unlock.inTrial ? "Everything is open for \(unlock.trialDaysLeft) more \(unlock.trialDaysLeft == 1 ? "day" : "days"). Subscribe to keep it."
+                      : "Climate, schedules, locking and trips in CarPlay")
+                     .font(V.label).foregroundStyle(V.textMuted)
+                     .fixedSize(horizontal: false, vertical: true)
+             }
+             Spacer(minLength: 8)
+-            if unlock.owned {
++            if unlock.subscribed && !unlock.ownsForever {
++                Button("Manage") { Task { await unlock.manageSubscription() } }
++                    .font(V.sora(14, .semibold)).foregroundStyle(V.amber)
++                    .frame(height: 36)
++            } else if unlock.owned {
+                 Text("Unlocked").font(V.body).foregroundStyle(V.positive)
+             } else {
+                 Button("Unlock") { showUnlock = true }
+--- a/FiatPreheat/Varme/WhereToSheet.swift
++++ b/FiatPreheat/Varme/WhereToSheet.swift
+@@ -342,8 +342,7 @@
+                 if !activitiesOn { activitiesOff }
+                 navAppPicker
+                 if !Unlock.shared.isUnlocked {
+-                    Text(Unlock.shared.freeTripsLeft > 0 ? "Your first trip in CarPlay is free."
+-                         : "Following trips live is part of the one-time unlock.")
++                    Text("Following trips live is part of Klar's subscription.")
+                         .font(V.label).foregroundStyle(V.textMuted)
+                 }
+                 VButton(title: "Start trip", icon: "navigation-arrow", glass: true) { start(item) }
+@@ -440,8 +439,7 @@
+     }
+ 
+     private func start(_ item: MKMapItem) {
+-        guard Unlock.shared.canStartTrip else { showUnlock = true; return }
+-        Unlock.shared.tripStarted()
++        guard Unlock.shared.isUnlocked else { showUnlock = true; return }
+         Haptics.tap(.medium)
+         tracker.start(to: item, route: route, model: model)
+         navApp.open(item)
+--- a/FiatPreheatTests/CarDataTests.swift
++++ b/FiatPreheatTests/CarDataTests.swift
+@@ -314,8 +314,44 @@
+         XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: "10"))
+         XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: "1.0"))
+         XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: ""))
++    }
++
++    func testOnlyTheTwoSubscriptionsCountAsSubscriptions() {
++        XCTAssertTrue(Unlock.isSubscription(productID: Unlock.monthlyID))
++        XCTAssertTrue(Unlock.isSubscription(productID: Unlock.yearlyID))
++        XCTAssertFalse(Unlock.isSubscription(productID: Unlock.productID), "the lifetime unlock is not a subscription")
++        XCTAssertFalse(Unlock.isSubscription(productID: "dk.koster.varme.other"))
++    }
++
++    func testTheFreeDaysLastFourteenDays() {
++        let start = Date(timeIntervalSince1970: 1_800_000_000)
++        func left(afterDays days: Double) -> Int { Unlock.trialDaysLeft(start: start, now: start.addingTimeInterval(days * 86_400)) }
++        XCTAssertEqual(Unlock.trialDays, 14)
++        XCTAssertEqual(left(afterDays: 0), 14)
++        XCTAssertEqual(left(afterDays: 1), 13)
++        XCTAssertEqual(left(afterDays: 13.5), 1)
++        XCTAssertEqual(left(afterDays: 14), 0, "the fifteenth day is paid")
++        XCTAssertEqual(left(afterDays: 40), 0)
++        XCTAssertEqual(left(afterDays: -1), 14, "a clock set back gives no more than 14 days")
+     }
+ 
++    func testTheReminderComesTwoDaysBeforeTheEnd() {
++        var calendar = Calendar(identifier: .gregorian)
++        calendar.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
++        let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 10))!
++        let reminder = Unlock.trialReminderDate(start: start, calendar: calendar)!
++        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: reminder)
++        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2026, 12, 26, 18, 0])
++        XCTAssertEqual(Unlock.trialDaysLeft(start: start, now: reminder), 2, "two days are left when it arrives")
++    }
++
++    func testYearlySaving() {
++        XCTAssertEqual(Unlock.yearlySavingPercent(monthly: 19, yearly: 149), 35)
++        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 19, yearly: 228), "twelve months at the monthly price is no saving")
++        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 19, yearly: 300))
++        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 0, yearly: 149))
++    }
++
+     func testStoppingAndReadingStayFree() {
+         XCTAssertEqual(Unlock.freeCommands, [.preconditionOff, .deepRefresh, .locate])
+         XCTAssertFalse(Unlock.freeCommands.contains(.preconditionOn))
+--- a/Klar.storekit
++++ b/Klar.storekit
+@@ -29,7 +29,71 @@
+     ]
+   },
+   "subscriptionGroups" : [
++    {
++      "id" : "21A5C7D0",
++      "localizations" : [
+ 
++      ],
++      "name" : "Unlock Klar",
++      "subscriptions" : [
++        {
++          "adHocOffers" : [
++
++          ],
++          "codeOffers" : [
++
++          ],
++          "displayPrice" : "19.99",
++          "familyShareable" : false,
++          "groupNumber" : 1,
++          "internalID" : "7A41C6D3",
++          "introductoryOffer" : null,
++          "localizations" : [
++            {
++              "description" : "Climate, schedules, locking and trips in CarPlay. Renews every year.",
++              "displayName" : "Klar Yearly",
++              "locale" : "en_US"
++            }
++          ],
++          "productID" : "dk.koster.varme.plus.yearly",
++          "recurringSubscriptionPeriod" : "P1Y",
++          "referenceName" : "Klar Yearly",
++          "subscriptionGroupID" : "21A5C7D0",
++          "type" : "RecurringSubscription",
++          "winbackOffers" : [
++
++          ]
++        },
++        {
++          "adHocOffers" : [
++
++          ],
++          "codeOffers" : [
++
++          ],
++          "displayPrice" : "2.49",
++          "familyShareable" : false,
++          "groupNumber" : 2,
++          "internalID" : "7A41C6D4",
++          "introductoryOffer" : null,
++          "localizations" : [
++            {
++              "description" : "Climate, schedules, locking and trips in CarPlay. Renews every month.",
++              "displayName" : "Klar Monthly",
++              "locale" : "en_US"
++            }
++          ],
++          "productID" : "dk.koster.varme.plus.monthly",
++          "recurringSubscriptionPeriod" : "P1M",
++          "referenceName" : "Klar Monthly",
++          "subscriptionGroupID" : "21A5C7D0",
++          "type" : "RecurringSubscription",
++          "winbackOffers" : [
++
++          ]
++        }
++      ]
++    }
+   ],
+   "version" : {
+     "major" : 4,
+--- a/docs/support.html
++++ b/docs/support.html
+@@ -19,7 +19,7 @@
+ <h2>Warming or cooling?</h2><p>Climate runs the car's own climate at the temperature last set inside the car: it warms the cabin when it's cold and cools it when it's hot. Set the temperature in the car before you leave it, and Klar uses that.</p>
+ <h2>Schedules</h2><p>Set the time you leave, on chosen days or just once. On cars with their own timers (like the Fiat 500e), Klar saves your schedules in the car, so the climate starts on time even with your phone off. Cars without timers, or more schedules than the car has room for, get a notification at the start time instead: tap Start now on it. Timers that are on in the car but aren't in your list show under Also on in the car, where you can turn them off.</p>
+ <h2>Charge on arrival</h2><p>Tap Where to? on the home screen, pick a place, and Klar shows the charge you'll arrive with, worked out from your car's own range (motorways cost a little more). Start trip opens the route in your maps app and shows the number on the Lock Screen, in the Dynamic Island and in CarPlay beside the map (CarPlay needs iOS 26), updating as you drive. Not seeing it? Turn on Live Activities for Klar: Settings › Apps › Klar › Live Activities, and choose Allow if iOS asks whether to keep them.</p>
+-<h2>Free to try, one payment</h2><p>Klar is free to download. Everything you look at is free: battery, range, where the car is, widgets, alerts, planning a trip, and your first trip followed live in CarPlay. One payment, Unlock Klar, unlocks everything that controls the car: climate, schedules, locking, lights, the boot and following every trip. There's no subscription, and Family Sharing covers your family. If you bought Klar before version 1.2, everything is already unlocked. On a new iPhone, tap Restore purchase on the unlock screen.</p>
++<h2>Free to try, then a subscription</h2><p>Klar is free to download. Everything you look at is free: battery, range, where the car is, widgets, alerts, planning a trip, and planning a trip with the arrival charge. A subscription, monthly or yearly, unlocks everything that controls the car: climate, schedules, locking, lights, the boot and following every trip. Cancel any time in Settings › Apple Account › Subscriptions. If you bought Klar before the subscription arrived, either as the paid app or as the one-time unlock, you keep everything for good, with nothing to pay. On a new iPhone, tap Restore purchase on the unlock screen.</p>
+ <h2>When does a trip end?</h2><p>Klar stops following the trip once you're parked at the destination, or when you tap Stop on the Lock Screen or in the app.</p>
+ <h2>Try it without a car</h2><p>On the first screen, tap Try with a sample car.</p>
+ <hr><p>Klar is an independent app and is not affiliated with any car maker. Brand names belong to their owners.</p></main></body></html>
+\ No newline at end of file
