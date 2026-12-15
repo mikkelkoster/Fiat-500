@@ -42,20 +42,7 @@ struct FindCarSheet: View {
                         .font(V.body).foregroundStyle(V.textMuted).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, maxHeight: .infinity).padding(V.gutter)
                 }
-                Button { Task { await model.perform(.locate) } } label: {
-                    HStack(spacing: 6) {
-                        if updating { ProgressView().controlSize(.mini).tint(V.text).frame(width: 14, height: 14) }
-                        else { PhIcon(name: "arrows-clockwise", size: 14) }
-                        Text(updating ? LocalizedStringKey("Asking the car…") : LocalizedStringKey("Update")).font(V.label)
-                    }
-                    .foregroundStyle(V.text)
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(Capsule().fill(V.surface.opacity(0.92)))
-                    .overlay(Capsule().strokeBorder(V.raised, lineWidth: 1))
-                }
-                .buttonStyle(PressStyle())
-                .disabled(model.isBusy || model.availability(of: .locate) != .available)
-                .padding(12)
+                LocateButton().padding(12)
             }
             .clipShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
@@ -93,25 +80,15 @@ struct FindCarSheet: View {
         .onChange(of: locator.location) { _, _ in updateDistance() }
     }
 
-    private var flashing: Bool {
-        switch model.commandState {
-        case .sending(.lights), .waitingForCar(.lights), .sending(.hornLights), .waitingForCar(.hornLights): true
-        default: false
-        }
-    }
+    private var flashing: Bool { model.isFlashing }
 
-    private var updating: Bool {
-        switch model.commandState {
-        case .sending(.locate), .waitingForCar(.locate): true
-        default: false
-        }
-    }
+    private var subtitle: String? { model.location.flatMap { FindCarSheet.subtitle($0, distance: distance, useMiles: model.useMiles) } }
 
-    private var subtitle: String? {
-        guard let location = model.location else { return nil }
+    /// How far, how long a walk, how fresh: "1.2 km · 14 min walk · seen 18 minutes ago".
+    static func subtitle(_ location: CarLocation, distance: CLLocationDistance?, useMiles: Bool) -> String? {
         var parts: [String] = []
         if let distance {
-            if model.useMiles {
+            if useMiles {
                 parts.append(distance < 1609 ? "\(Int(distance * 1.094)) yd" : String(format: distance < 16_090 ? "%.1f mi" : "%.0f mi", distance / 1609))
             } else {
                 parts.append(distance < 1000 ? "\(Int(distance)) m" : String(format: distance < 10_000 ? "%.1f km" : "%.0f km", distance / 1000))
@@ -125,10 +102,117 @@ struct FindCarSheet: View {
     private func describe() async {
         guard let location = model.location else { return }
         updateDistance()
+        if let found = await FindCarSheet.address(of: location) { address = found }
+    }
+
+    private func updateDistance() {
+        guard let car = model.location, let me = locator.location else { return }
+        distance = me.distance(from: CLLocation(latitude: car.latitude, longitude: car.longitude))
+    }
+
+    /// The street and number the car stands at, or the town.
+    static func address(of location: CarLocation) async -> String? {
         let place = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: location.latitude, longitude: location.longitude)).first
-        if let place {
-            address = [place.thoroughfare, place.subThoroughfare].compactMap { $0 }.joined(separator: " ").nilIfEmpty ?? place.locality
+        guard let place else { return nil }
+        return [place.thoroughfare, place.subThoroughfare].compactMap { $0 }.joined(separator: " ").nilIfEmpty ?? place.locality
+    }
+}
+
+extension CarModel {
+    var isFlashing: Bool {
+        switch commandState {
+        case .sending(.lights), .waitingForCar(.lights), .sending(.hornLights), .waitingForCar(.hornLights): true
+        default: false
         }
+    }
+}
+
+/// Asks the car where it is now.
+struct LocateButton: View {
+    @Environment(CarModel.self) private var model
+
+    var body: some View {
+        Button { Task { await model.perform(.locate) } } label: {
+            HStack(spacing: 6) {
+                if updating { ProgressView().controlSize(.mini).tint(V.text).frame(width: 14, height: 14) }
+                else { PhIcon(name: "arrows-clockwise", size: 14) }
+                Text(updating ? LocalizedStringKey("Asking the car…") : LocalizedStringKey("Update")).font(V.label)
+            }
+            .foregroundStyle(V.text)
+            .padding(.horizontal, 12).frame(height: 36)
+            .background(Capsule().fill(V.surface.opacity(0.92)))
+            .overlay(Capsule().strokeBorder(V.raised, lineWidth: 1))
+        }
+        .buttonStyle(PressStyle())
+        .disabled(model.isBusy || model.availability(of: .locate) != .available)
+    }
+
+    private var updating: Bool {
+        switch model.commandState {
+        case .sending(.locate), .waitingForCar(.locate): true
+        default: false
+        }
+    }
+}
+
+/// On a wide screen, Find car on the home map instead of in a sheet over it: where the car is
+/// at the top, Directions and Flash lights at the bottom, the map itself between them.
+struct FindCarOverlay: View {
+    @Environment(CarModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let onClose: () -> Void
+    @State private var address: String?
+    @State private var distance: CLLocationDistance?
+    @State private var showUnlock = false
+    @StateObject private var locator = Locator()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Find car").eyebrowStyle()
+                    Text(verbatim: address ?? model.carName).font(V.title).foregroundStyle(V.text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    if let location = model.location, let subtitle = FindCarSheet.subtitle(location, distance: distance, useMiles: model.useMiles) {
+                        Text(verbatim: subtitle).font(V.label).foregroundStyle(V.textMuted)
+                    }
+                }
+                Spacer(minLength: 8)
+                VCloseButton(action: onClose)
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: V.radiusCard - 6, style: .continuous).fill(V.surface.opacity(0.94)))
+
+            HStack {
+                Spacer()
+                LocateButton()
+            }
+            .padding(.top, 10)
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 10) {
+                VButton(title: "Directions", icon: "navigation-arrow") {
+                    if let location = model.location { openURL(location.directionsURL) }
+                }
+                .disabled(model.location == nil)
+                VButton(title: model.isFlashing ? LocalizedStringKey("Flashing…") : LocalizedStringKey("Flash lights"), icon: "sun",
+                        prominent: false, loading: model.isFlashing) {
+                    if Unlock.shared.isUnlocked { Task { await model.perform(model.findCommand) } } else { showUnlock = true }
+                }
+                .disabled(model.isBusy || model.availability(of: model.findCommand) != .available)
+                .background(Capsule().fill(V.surface))
+            }
+        }
+        .padding(12)
+        .sheet(isPresented: $showUnlock) { UnlockSheet() }
+        .task(id: model.location) {
+            locator.start()
+            await model.loadLocation()
+            updateDistance()
+            if let location = model.location { address = await FindCarSheet.address(of: location) }
+        }
+        .onChange(of: locator.location) { _, _ in updateDistance() }
     }
 
     private func updateDistance() {

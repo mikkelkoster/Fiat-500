@@ -11,6 +11,8 @@ struct HomeMap: View {
     var locationError: String? = nil
     /// Where a trip under way is going: drawn with its road from the car.
     var destination: CLLocationCoordinate2D? = nil
+    /// Find car is open on the map: the street around the car, nothing else drawn.
+    var finding = false
     let onOpen: () -> Void
 
     @State private var route: MKPolyline?
@@ -23,15 +25,15 @@ struct HomeMap: View {
             ZStack(alignment: .bottomTrailing) {
                 if let location {
                     Map(initialPosition: .region(region(around: location))) {
-                        if let radius {
+                        if let radius, !finding {
                             MapCircle(center: location.coordinate, radius: radius)
                                 .foregroundStyle(V.positive.opacity(0.08))
                                 .stroke(V.positive.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                         }
-                        if let route {
+                        if let route, !finding {
                             MapPolyline(route).stroke(V.cool, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                         }
-                        if let destination {
+                        if let destination, !finding {
                             Annotation("", coordinate: destination) {
                                 Circle().fill(V.cool).frame(width: 34, height: 34)
                                     .overlay(PhIcon(name: "map-pin", size: 18).foregroundStyle(V.ground))
@@ -47,14 +49,14 @@ struct HomeMap: View {
                     .colorScheme(.dark)
                     // The whole panel is one button; the map itself doesn't pan here.
                     .allowsHitTesting(false)
-                    .id("\(location.latitude),\(location.longitude),\(rangeKm ?? 0),\(destination?.latitude ?? 0),\(route == nil)")
+                    .id("\(location.latitude),\(location.longitude),\(rangeKm ?? 0),\(destination?.latitude ?? 0),\(route == nil),\(finding)")
                 } else {
                     V.surface
                     Text(locationError ?? String(localized: "Loading the last known position…"))
                         .font(V.body).foregroundStyle(V.textMuted).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, maxHeight: .infinity).padding(V.gutter)
                 }
-                if let label = rangeLabel {
+                if let label = rangeLabel, !finding {
                     Text(label)
                         .font(V.label).foregroundStyle(V.text)
                         .padding(.horizontal, 12).frame(height: 30)
@@ -66,6 +68,7 @@ struct HomeMap: View {
             .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(finding)
         .accessibilityLabel("Find car")
         .task(id: "\(location?.latitude ?? 0),\(location?.longitude ?? 0),\(destination?.latitude ?? 0),\(destination?.longitude ?? 0)") {
             route = nil
@@ -91,6 +94,7 @@ struct HomeMap: View {
 
     /// The ring with a little room around it, or the street around the car when there's no range.
     private func region(around location: CarLocation) -> MKCoordinateRegion {
+        if finding { return location.region }
         if let destination {
             // The car, the destination and the road between them, with room for the pins.
             var rect = MKMapRect(origin: MKMapPoint(location.coordinate), size: MKMapSize(width: 0, height: 0))

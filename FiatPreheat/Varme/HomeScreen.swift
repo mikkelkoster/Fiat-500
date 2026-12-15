@@ -10,6 +10,9 @@ struct HomeScreen: View {
     @State private var refreshing = false
     @State private var staleInfo = false
     @State private var packageInfo = false
+    /// Opened up: Find car shows on the map beside the page rather than in a sheet.
+    @State private var wideNow = false
+    @State private var findOnMap = false
     @State private var confirmLowClimate = false
     /// Ticks while charging, so the estimated % moves on its own.
     @State private var clock = Date()
@@ -54,6 +57,10 @@ struct HomeScreen: View {
                 }
                 // A short screen (the closed iPhone Duo) gives the gauge the room: a smaller name, lower buttons.
                 .environment(\.homeCompact, geo.size.height < 720)
+                .onChange(of: wide, initial: true) { _, isWide in
+                    wideNow = isWide
+                    if !isWide { findOnMap = false }
+                }
                 // Opened up there is no top inset, so the home bar's full inset left twice the gap at the
                 // bottom. Keep only enough to clear the bar.
                 .padding(.bottom, wide ? -max(0, geo.safeAreaInsets.bottom - 14) : 0)
@@ -151,10 +158,16 @@ struct HomeScreen: View {
             HStack(spacing: 0) {
                 HomeMap(location: model.location, rangeKm: model.rangeKm, useMiles: model.useMiles,
                         locationError: model.locationError,
-                        destination: TripTracker.shared.isActive ? TripTracker.shared.plan?.coordinate : nil) { sheet = .find }
+                        destination: TripTracker.shared.isActive ? TripTracker.shared.plan?.coordinate : nil,
+                        finding: findOnMap) { openFind() }
                     // Where to belongs with the map: planning a trip from where the car is.
                     .overlay(alignment: .top) {
-                        if reportDays == nil || TripTracker.shared.isActive, showsTrip { tripPill.padding(12) }
+                        if findOnMap {
+                            FindCarOverlay { withAnimation(.snappy) { findOnMap = false } }
+                                .transition(.opacity)
+                        } else if reportDays == nil || TripTracker.shared.isActive, showsTrip {
+                            tripPill.padding(12)
+                        }
                     }
                     // Ends where the lock slider ends.
                     .padding(.leading, V.gutter)
@@ -663,12 +676,17 @@ struct HomeScreen: View {
                 }
             }
             if offers(.locate) {
-                ActionTile(icon: "map-pin", title: "Find", busyTitle: "Locating…", state: tileState(.locate)) { sheet = .find }
+                ActionTile(icon: "map-pin", title: "Find", busyTitle: "Locating…", state: tileState(.locate)) { openFind() }
             }
             if offers(model.bootUnlockCommand) { bootTile }
             // Schedules start the heating, so they go where the heating does.
             if offers(.preconditionOn) { scheduleTile }
         }
+    }
+
+    /// Find car: on the map beside the page when there is one, otherwise in its sheet.
+    private func openFind() {
+        if wideNow { withAnimation(.snappy) { findOnMap = true } } else { sheet = .find }
     }
 
     /// Runs a control that needs Klar unlocked, or offers the unlock instead.
