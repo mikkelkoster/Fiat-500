@@ -54,6 +54,9 @@ struct HomeScreen: View {
                 }
                 // A short screen (the closed iPhone Duo) gives the gauge the room: a smaller name, lower buttons.
                 .environment(\.homeCompact, geo.size.height < 720)
+                // Opened up there is no top inset, so the home bar's full inset left twice the gap at the
+                // bottom. Keep only enough to clear the bar.
+                .padding(.bottom, wide ? -max(0, geo.safeAreaInsets.bottom - 14) : 0)
                 .offset(y: refreshing ? 64 : pull)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: refreshing)
                 .contentShape(Rectangle())

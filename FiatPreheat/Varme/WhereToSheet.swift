@@ -341,8 +341,7 @@ struct WhereToSheet: View {
                 if geo.size.width > 560 {
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 12) {
-                            estimate
-                            Spacer(minLength: 0)
+                            estimate.fills(true)
                             planActions(item)
                         }
                         .frame(width: min(360, geo.size.width * 0.45))
@@ -497,6 +496,9 @@ private struct EstimateCard: View {
     let estimate: ArrivalEstimate
     let caption: String
     let note: String
+    var fills = false
+
+    func fills(_ on: Bool) -> Self { var c = self; c.fills = on; return c }
 
     var body: some View {
         let r = estimate.rounded
@@ -514,6 +516,8 @@ private struct EstimateCard: View {
                 Spacer(minLength: 0)
             }
             .padding(.vertical, -10)
+            // Stretched to the map's height: the number at the top, the details at the bottom.
+            if fills { Spacer(minLength: 0) }
             ChargeBar(now: start, arrival: max(0, estimate.percent), color: color)
             HStack(alignment: .firstTextBaseline) {
                 Text(caption).font(V.sora(16, .semibold)).foregroundStyle(V.text)
@@ -524,7 +528,7 @@ private struct EstimateCard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
         .accessibilityElement(children: .combine)
     }
