@@ -30,8 +30,21 @@ struct WhereToSheet: View {
         VStack(spacing: 0) {
             VSheetHeader(eyebrow: "Trip", title: title, subtitle: subtitle, accessory: favoriteButton) { dismiss() }
             if tracker.isActive, destination == nil {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 12) { activeTrip }.padding(.top, 20).padding(.bottom, 32)
+                GeometryReader { geo in
+                    // Wide (an iPhone Duo opened up): the trip beside a map of where it goes, as when planning.
+                    if geo.size.width > 560, let plan = tracker.plan {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(spacing: 12) { activeTrip(fills: true) }
+                                .frame(width: min(360, geo.size.width * 0.45))
+                            TripMap(car: model.location?.coordinate, destination: plan.coordinate)
+                                .frame(maxHeight: .infinity)
+                        }
+                        .padding(.top, 20).padding(.bottom, 12)
+                    } else {
+                        ScrollView(showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 12) { activeTrip(fills: false) }.padding(.top, 20).padding(.bottom, 32)
+                        }
+                    }
                 }
                 .padding(.horizontal, V.gutter)
             } else if let destination {
@@ -469,11 +482,14 @@ struct WhereToSheet: View {
 
     // MARK: Under way
 
-    @ViewBuilder private var activeTrip: some View {
+    @ViewBuilder private func activeTrip(fills: Bool) -> some View {
         if let estimate = tracker.estimate {
             EstimateCard(estimate: estimate,
                          caption: tracker.remainingKm.map { String(localized: "\(distanceText($0)) to go") } ?? String(localized: "Under way"),
                          note: note(estimate, now: tracker.plan?.anchorSoc ?? 0))
+                .fills(fills)
+        } else if fills {
+            Spacer(minLength: 0)
         }
         if !activitiesOn { activitiesOff }
         if let plan = tracker.plan {
@@ -576,6 +592,37 @@ private struct RouteMap: View {
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
         .colorScheme(.dark)
         .id(ObjectIdentifier(route))
+        .clipShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Where the car is and where the trip goes, for a trip under way (no route is kept once it starts).
+private struct TripMap: View {
+    let car: CLLocationCoordinate2D?
+    let destination: CLLocationCoordinate2D
+
+    var body: some View {
+        let points = [car, destination].compactMap { $0 }.map(MKMapPoint.init)
+        let rect = points.dropFirst().reduce(MKMapRect(origin: points[0], size: MKMapSize(width: 0, height: 0))) {
+            $0.union(MKMapRect(origin: $1, size: MKMapSize(width: 0, height: 0)))
+        }
+        let padded = rect.insetBy(dx: -rect.width * 0.3 - 4000, dy: -rect.height * 0.3 - 4000)
+        Map(initialPosition: .rect(padded), interactionModes: []) {
+            if let car {
+                Annotation("", coordinate: car) {
+                    Circle().fill(V.text).frame(width: 30, height: 30)
+                        .overlay(PhIcon(name: "car", size: 16).foregroundStyle(V.ground))
+                }
+            }
+            Annotation("", coordinate: destination) {
+                Circle().fill(V.cool).frame(width: 30, height: 30)
+                    .overlay(PhIcon(name: "map-pin", size: 16).foregroundStyle(V.ground))
+            }
+        }
+        .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+        .colorScheme(.dark)
         .clipShape(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
         .accessibilityHidden(true)

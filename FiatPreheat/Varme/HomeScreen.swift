@@ -166,6 +166,8 @@ struct HomeScreen: View {
                     Spacer(minLength: 0)
                     controls(trip: false)
                 }
+                // Same top inset as the map, so the settings button lines up with the map's top edge.
+                .padding(.top, 8)
                 .frame(width: 420)
             }
             .padding(.bottom, 8)
