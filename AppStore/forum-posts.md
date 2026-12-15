@@ -99,7 +99,7 @@ Leads with the CarPlay feature, not the brand.
 
 Side project: my EV's own app doesn't tell you what you'll arrive with, so I built it. You pick a place on your iPhone, and during the drive the estimated % on arrival sits next to the map in CarPlay (iOS 26 Live Activity), updating as you go and after detours. It follows light and dark mode.
 
-It works with cars on Stellantis' Uconnect platform (I drive a Fiat 500e) and reads the car's own range, so the estimate is based on how your car is actually driving.
+It works with cars that have the Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge or Ram app (I drive a Fiat 500e) and reads the car's own range, so the estimate is based on how your car is actually driving.
 
 https://apps.apple.com/dk/app/klar-car-remote/id6824203026. I made it, and I'm curious what people think of the CarPlay side.
 
