@@ -3791,6 +3791,28 @@
       "localizations": {},
       "shouldTranslate": false
     },
+    "Klar is an add-on": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar er et tillæg"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar es un complemento"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar è un'aggiunta"
+          }
+        }
+      }
+    },
     "Klar is an independent app, not affiliated with Stellantis or its brands.": {
       "localizations": {
         "da": {
@@ -9292,6 +9314,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ora puoi vedere batteria e autonomia. Aggiungi %@ nell'app %@ per fare il resto."
+          }
+        }
+      }
+    },
+    "You still need your car brand's own plan (My Remote or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights, the boot and trips in CarPlay. Battery, range and location stay free.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du skal stadig have bilmærkets egen plan (My Remote eller Uconnect Services). Klars abonnement låser op for klima, tidsplaner, lås, lys, bagagerum og ture i CarPlay. Batteri, rækkevidde og placering er stadig gratis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigues necesitando el plan de tu marca (My Remote o Uconnect Services). La suscripción de Klar desbloquea clima, programación, cierre, luces, maletero y viajes en CarPlay. Batería, autonomía y ubicación siguen siendo gratis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ti serve ancora il piano della tua casa automobilistica (My Remote o Uconnect Services). L'abbonamento a Klar sblocca clima, programmazione, chiusura, luci, bagagliaio e viaggi in CarPlay. Batteria, autonomia e posizione restano gratis."
           }
         }
       }
