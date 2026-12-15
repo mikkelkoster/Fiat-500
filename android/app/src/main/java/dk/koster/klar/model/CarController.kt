@@ -1,8 +1,12 @@
 package dk.koster.klar.model
 
 import dk.koster.klar.core.Brand
+import dk.koster.klar.core.CarTimerSlot
+import dk.koster.klar.core.KlarText
 import dk.koster.klar.core.OperationResult
+import dk.koster.klar.core.PreheatSchedule
 import dk.koster.klar.core.RemoteCommand
+import dk.koster.klar.core.ScheduleService
 import dk.koster.klar.core.UconnectAccount
 import dk.koster.klar.core.UconnectException
 import dk.koster.klar.core.Vehicle
@@ -10,6 +14,7 @@ import dk.koster.klar.core.VehicleStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,9 +27,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.util.Locale
+import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -32,11 +40,16 @@ import kotlin.time.Duration.Companion.seconds
  * reading the status, remote commands and what they change, the lock override, the charge
  * estimate and the sample car. The ViewModel owns one and the screens draw [state].
  *
- * Not ported yet (later steps): schedules and car timers, alerts, trips, widgets, the weather,
- * waking a sleeping car on refresh, and the paid unlock (every command is allowed for now).
+ * Also the schedules and the car's own timers (writing Klar's schedules into the car's slots),
+ * the alerts on each status read, and the paid gate on commands.
+ *
+ * Not ported yet (later steps): trips, widgets, the weather and waking a sleeping car on refresh.
  *
  * @param scope where work runs that must outlive the screen that asked for it (a status read
  *   started before the app went to the background still lands).
+ * @param allows the paid gate (Unlock): whether a command may be sent; the flag is the sample car.
+ * @param alerts checked with every status read; null in tests that don't need them.
+ * @param reminders told which schedules Klar has to start itself (those the car doesn't keep).
  */
 class CarController(
     private val client: CarClient,
@@ -47,12 +60,17 @@ class CarController(
     private val now: () -> Instant = Instant::now,
     private val countryCode: String? = Locale.getDefault().country.ifEmpty { null },
     private val log: (String) -> Unit = {},
+    private val allows: (RemoteCommand, Boolean) -> Boolean = { _, _ -> true },
+    private val alerts: CarAlerts? = null,
+    private val reminders: ScheduleReminders? = null,
 ) {
     /** The few words the model itself says (localised by the app). */
     data class Texts(
         val defaultCarName: String = "My car",
         val sampleCarName: String = "Sample car",
         val statusTimeout: String = "Fiat didn't answer. Pull down to try again.",
+        val lockedMessage: String = "Climate, locking and lights are part of Klar's subscription. Open Klar to subscribe.",
+        val carDidntTakeTimers: String = "The car didn't take the timers.",
     )
 
     private val _state = MutableStateFlow(CarState(carName = texts.defaultCarName))
@@ -89,6 +107,7 @@ class CarController(
         const val USE_MILES = "useMiles"
         const val LAST_PREHEAT = "lastPreheatStart"
         const val SAMPLE = "sampleCar"
+        const val SCHEDULES = "schedules"
     }
 
     // MARK: Start
@@ -103,6 +122,7 @@ class CarController(
                 vehicles = vehicles ?: emptyList(),
                 useMiles = settings.getBoolean(Keys.USE_MILES) ?: false,
                 lastPreheatStart = settings.getString(Keys.LAST_PREHEAT)?.toLongOrNull()?.let(Instant::ofEpochMilli),
+                schedules = savedSchedules(),
             )
         }
         select(settings.getString(Keys.VIN), persist = false)
@@ -113,6 +133,14 @@ class CarController(
         }
         demo?.let { loadSample(it) }
         update { it.copy(loaded = true) }
+        rescheduleReminders()
+    }
+
+    /** Opens the sample car from launch extras when the app was already running (a background job started it). */
+    fun openDemo(options: DemoOptions) {
+        demo = options
+        loadSample(options)
+        rescheduleReminders()
     }
 
     /** "Try with a sample car": the whole app on pretend data, nothing sent anywhere. */
@@ -142,6 +170,12 @@ class CarController(
                 lastPreheatStart = if (options.screen == "preheating") time.minusSeconds(6 * 60) else null,
                 statusError = null,
                 commandState = CommandState.Idle,
+                // The sample car's schedules are pretend: nothing saved, nothing scheduled.
+                schedules = Demo.schedules(),
+                schedulesInCar = emptySet(),
+                carKeepsTimers = true,
+                carTimerSync = CarTimerSync.Idle,
+                otherCarTimers = emptyList(),
             )
         }
     }
@@ -161,6 +195,10 @@ class CarController(
                 location = null,
                 status = savedStatus(vin),
                 bestFullRangeKm = vin?.let { settings.getDouble("bestFullRange.$it") },
+                schedulesInCar = if (demo != null) s.schedulesInCar else slotMapping(vin).keys,
+                carKeepsTimers = demo != null || (vin != null && settings.getBoolean("carKeepsTimers.$vin") == true),
+                otherCarTimers = emptyList(),
+                carTimerSync = CarTimerSync.Idle,
             )
         }
     }
@@ -250,8 +288,9 @@ class CarController(
             settings.remove(Keys.SAMPLE)
             demo = null
             update {
-                CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles)
+                CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, schedules = savedSchedules())
             }
+            rescheduleReminders()
             return
         }
         accounts.delete()
@@ -261,7 +300,8 @@ class CarController(
         settings.remove(Keys.VIN)
         for (key in settings.keys()) if (key.startsWith("status.")) settings.remove(key)
         lockOverride = null
-        update { CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles) }
+        update { CarState(loaded = true, carName = texts.defaultCarName, useMiles = it.useMiles, schedules = it.schedules) }
+        rescheduleReminders()
     }
 
     private fun saveVehicles(vehicles: List<Vehicle>) {
@@ -321,6 +361,14 @@ class CarController(
         noteChargeReport(fresh)
         settings.putString("status.$vin", json.encodeToString(VehicleStatus.serializer(), fresh))
         learnFullRange()
+        alerts?.evaluate(fresh, current.carName, rangeText(), now())
+    }
+
+    /** "208 km" (or miles), for the alerts. */
+    private fun rangeText(): String {
+        val km = current.rangeKm ?: return ""
+        val value = if (current.useMiles) km / 1.609 else km
+        return "%,d %s".format(Locale.getDefault(), Math.round(value), if (current.useMiles) "mi" else "km")
     }
 
     /** Above 30 % the projection to a full charge is steady enough to learn from. */
@@ -401,6 +449,7 @@ class CarController(
             launch { loadLocation() }
             refreshStatus()
         }
+        syncCarTimersIfDue()
         while (currentCoroutineContext().isActive) {
             delay(if (current.status?.isCharging == true) 30.seconds else 60.seconds)
             if (!current.refreshing) refreshStatus()
@@ -447,8 +496,11 @@ class CarController(
             update { it.copy(commandState = CommandState.Failed(UconnectException.MissingAccount().message ?: "")) }
             return current.commandState
         }
-        // TODO(step 3): Unlock.allows(command). On iOS the paid unlock gates every command but
-        // climate's trial; here everything is allowed until Play Billing is in.
+        // The screens ask for the unlock before they get here; schedules and notification actions land here.
+        if (!allows(command, demo != null)) {
+            update { it.copy(commandState = CommandState.Failed(texts.lockedMessage)) }
+            return current.commandState
+        }
         pendingWait?.cancel()
         commandId += 1
         val id = commandId
@@ -562,5 +614,226 @@ class CarController(
     private fun setLastPreheat(at: Instant?) {
         update { it.copy(lastPreheatStart = at) }
         if (demo == null) settings.putString(Keys.LAST_PREHEAT, at?.toEpochMilli()?.toString())
+    }
+
+    // MARK: Schedules
+
+    private fun savedSchedules(): List<PreheatSchedule> = settings.getString(Keys.SCHEDULES)
+        ?.let { runCatching { json.decodeFromString(ListSerializer(PreheatSchedule.serializer()), it) }.getOrNull() }
+        ?: emptyList()
+
+    internal fun setSchedules(schedules: List<PreheatSchedule>) {
+        update { it.copy(schedules = schedules) }
+        // The sample car's schedules are pretend: nothing saved, nothing scheduled.
+        if (demo != null) return
+        settings.putString(Keys.SCHEDULES, json.encodeToString(ListSerializer(PreheatSchedule.serializer()), schedules))
+        rescheduleReminders()
+    }
+
+    private fun setSchedulesInCar(ids: Set<UUID>) {
+        if (ids == current.schedulesInCar) return
+        update { it.copy(schedulesInCar = ids) }
+        rescheduleReminders()
+    }
+
+    /** Tells the alarms which schedules are Klar's to start: on, and not kept by the car. */
+    private fun rescheduleReminders() {
+        val r = reminders ?: return
+        r.reschedule(if (demo != null || !current.hasAccount) emptyList() else current.reminderSchedules)
+    }
+
+    /**
+     * Adds or changes a schedule at once, then writes the car's timers in the background (closing
+     * the sheet doesn't stop the write); the returned job is that write.
+     */
+    fun saveSchedule(schedule: PreheatSchedule): Job {
+        val list = current.schedules
+        val index = list.indexOfFirst { it.id == schedule.id }
+        setSchedules(if (index >= 0) list.toMutableList().also { it[index] = schedule } else list + schedule)
+        return scope.launch { syncCarTimers() }
+    }
+
+    fun deleteSchedule(id: UUID): Job {
+        setSchedules(current.schedules.filter { it.id != id })
+        return scope.launch { syncCarTimers() }
+    }
+
+    /** One-offs that have run are done; they leave the list (and the car, at the next sync). */
+    fun dropPassedOneOffs(): Boolean {
+        val time = now()
+        val kept = current.schedules.filterNot { it.hasPassed(time) }
+        if (kept.size == current.schedules.size) return false
+        setSchedules(kept)
+        return true
+    }
+
+    private var carTimersCheckedAt: Instant? = null
+
+    /**
+     * On opening the app: clears one-offs that have run and checks the car's timers now and then,
+     * so a slot changed in the car (or a one-off the car has used) is put right. A slot Klar has
+     * handed back but the car still shows on is checked every time.
+     */
+    suspend fun syncCarTimersIfDue() {
+        val dropped = dropPassedOneOffs()
+        val vin = current.selectedVin
+        val releasing = vin != null && ownedSlots(vin).minus(slotMapping(vin).values.toSet()).isNotEmpty()
+        val last = carTimersCheckedAt
+        if (!dropped && !releasing && last != null && java.time.Duration.between(last, now()).seconds <= 3600) return
+        syncCarTimers()
+    }
+
+    private fun slotMapping(vin: String?): Map<UUID, Int> {
+        val text = vin?.let { settings.getString("carTimerSlots.$it") } ?: return emptyMap()
+        val stored = runCatching { json.decodeFromString(MapSerializer(String.serializer(), Int.serializer()), text) }.getOrNull() ?: return emptyMap()
+        return stored.mapNotNull { (key, slot) -> runCatching { UUID.fromString(key) }.getOrNull()?.let { it to slot } }.toMap()
+    }
+
+    private fun setSlotMapping(vin: String, mapping: Map<UUID, Int>) {
+        val stored = mapping.mapKeys { it.key.toString().uppercase(Locale.ROOT) }
+        settings.putString("carTimerSlots.$vin", json.encodeToString(MapSerializer(String.serializer(), Int.serializer()), stored))
+    }
+
+    /**
+     * Every slot Klar has written to and not yet seen off again: the slots holding its schedules,
+     * plus any it has handed back that the car still reports on. Klar keeps clearing those until
+     * the car shows them off, so a clear the car missed can't leave a timer running.
+     */
+    private fun ownedSlots(vin: String): Set<Int> {
+        val text = settings.getString("carTimerOwned.$vin") ?: return slotMapping(vin).values.toSet()
+        return runCatching { json.decodeFromString(ListSerializer(Int.serializer()), text).toSet() }.getOrNull() ?: slotMapping(vin).values.toSet()
+    }
+
+    private fun setOwnedSlots(vin: String, slots: Set<Int>) {
+        settings.putString("carTimerOwned.$vin", json.encodeToString(ListSerializer(Int.serializer()), slots.sorted()))
+    }
+
+    private var syncJob: Deferred<Unit>? = null
+    private var syncAgain = false
+    private val slotsToTurnOff = mutableSetOf<Int>()
+
+    /**
+     * Writes the switched-on schedules into the car's own timers, which run on the car's clock
+     * with the phone off. Klar uses slots that are off or already its own, never a timer the owner
+     * set in the car; schedules that don't fit, or a car without timers, are Klar's to start.
+     *
+     * One sync runs at a time. Changes made while one runs are written by one more pass
+     * afterwards, so the car always ends up with the latest list.
+     */
+    suspend fun syncCarTimers() {
+        syncJob?.takeIf { it.isActive }?.let {
+            syncAgain = true
+            it.await()
+            return
+        }
+        val job = scope.async {
+            do {
+                syncAgain = false
+                syncCarTimersOnce()
+            } while (syncAgain)
+        }
+        syncJob = job
+        job.await()
+    }
+
+    /** Switches off one of the car's timers that isn't one of Klar's schedules. */
+    fun turnOffCarTimer(slot: Int): Job {
+        slotsToTurnOff += slot
+        update { s -> s.copy(otherCarTimers = s.otherCarTimers.filter { it.slot != slot }) }
+        return scope.launch { syncCarTimers() }
+    }
+
+    private suspend fun syncCarTimersOnce() {
+        demo?.let { options ->
+            update { s ->
+                s.copy(
+                    schedulesInCar = s.schedules.filter { it.isEnabled }.map { it.id }.toSet(),
+                    otherCarTimers = if (options.otherTimer) {
+                        listOf(CarTimerSlot.Info(2, KlarText.strings.climateReadyBy("09:30"), KlarText.strings.everyDay)).filter { it.slot !in slotsToTurnOff }
+                    } else emptyList(),
+                    carTimerSync = CarTimerSync.Saved,
+                )
+            }
+            return
+        }
+        val vin = current.selectedVin
+        if (!current.hasAccount || vin == null) return
+        dropPassedOneOffs()
+        carTimersCheckedAt = now()
+        update { it.copy(carTimerSync = CarTimerSync.Saving) }
+        client.setAccount(account)
+        val raw = try {
+            client.rawStatus(vin)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The car's timers are as Klar last left them; only the save is in doubt.
+            setSchedulesInCar(slotMapping(vin).keys)
+            update { it.copy(carTimerSync = CarTimerSync.Failed(e.message ?: e.toString())) }
+            return
+        }
+        @Suppress("UNCHECKED_CAST")
+        val evInfo = ((raw["status"] as? Map<String, Any?>)?.get("evInfo")) as? Map<String, Any?>
+        val service = ScheduleService.of(current.vehicle?.services ?: emptyList(), evInfo)
+        @Suppress("UNCHECKED_CAST")
+        val slots = service?.let { (evInfo?.get(it.field) as? List<*>)?.filterIsInstance<Map<String, Any?>>() } ?: emptyList()
+        if (service == null || service.version == "v1" || slots.isEmpty()) {
+            settings.putBoolean("carKeepsTimers.$vin", false)
+            update { it.copy(carKeepsTimers = false, carTimerSync = CarTimerSync.Unsupported) }
+            setSchedulesInCar(emptySet())
+            return
+        }
+        settings.putBoolean("carKeepsTimers.$vin", true)
+        update { it.copy(carKeepsTimers = true) }
+
+        val turningOff = slotsToTurnOff.toSet()
+        val plan = CarTimerSlot.plan(slots, current.schedules.filter { it.isEnabled }, slotMapping(vin), ownedSlots(vin) + turningOff)
+        fun others(owned: Set<Int>) = plan.slots.indices.filter { it !in owned }.mapNotNull { CarTimerSlot.info(plan.slots[it], it) }
+
+        if (plan.slots.size == slots.size && plan.slots.indices.all { CarTimerSlot.same(plan.slots[it], slots[it]) }) {
+            setSlotMapping(vin, plan.mapping)
+            setOwnedSlots(vin, plan.mapping.values.toSet())
+            slotsToTurnOff -= turningOff
+            update { it.copy(otherCarTimers = others(plan.mapping.values.toSet()), carTimerSync = CarTimerSync.Saved) }
+            setSchedulesInCar(plan.mapping.keys)
+            return
+        }
+        try {
+            val id = client.setCarSchedules(vin, service, plan.slots)
+            val result = client.waitForResult(vin, id)
+            log("timers → $result")
+            if (result == OperationResult.FAILED) {
+                setSchedulesInCar(emptySet())
+                update { it.copy(carTimerSync = CarTimerSync.Failed(texts.carDidntTakeTimers)) }
+            } else {
+                // No answer yet is usually a sleeping car that takes it later. Slots handed back
+                // stay Klar's until the car reports them off, so a missed clear is sent again.
+                val owned = plan.mapping.values.toSet() + plan.releasing
+                setSlotMapping(vin, plan.mapping)
+                setOwnedSlots(vin, owned)
+                slotsToTurnOff -= turningOff
+                update { it.copy(otherCarTimers = others(owned), carTimerSync = CarTimerSync.Saved) }
+                setSchedulesInCar(plan.mapping.keys)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            setSchedulesInCar(emptySet())
+            update { it.copy(carTimerSync = CarTimerSync.Failed(e.message ?: e.toString())) }
+        }
+    }
+
+    /**
+     * Fired by an alarm or a "Start now" tap for one schedule: honours its "only when plugged in".
+     * Only for a schedule that still exists and is on: an alarm left over from one deleted or
+     * switched off must not start the car.
+     */
+    suspend fun scheduledPreheat(scheduleId: UUID?): ScheduledOutcome {
+        val schedule = current.schedules.firstOrNull { it.id == scheduleId && it.isEnabled } ?: return ScheduledOutcome.NOT_FOUND
+        if (schedule.onlyWhenPluggedIn) {
+            refreshStatus()
+            if (current.status?.isPluggedIn == false) return ScheduledOutcome.NOT_PLUGGED_IN
+        }
+        return if (startPreheat(waitForCar = false) is CommandState.Done) ScheduledOutcome.SENT else ScheduledOutcome.FAILED
     }
 }

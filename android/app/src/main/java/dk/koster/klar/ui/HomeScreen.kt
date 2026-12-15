@@ -68,6 +68,12 @@ import dk.koster.klar.model.CarController
 import dk.koster.klar.model.CarState
 import dk.koster.klar.model.CommandState
 import dk.koster.klar.model.RefreshOutcome
+import dk.koster.klar.model.UnlockController
+import dk.koster.klar.model.CarAlerts
+import dk.koster.klar.background.Notifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -82,7 +88,7 @@ private const val CLIMATE_LOW_SOC = 20.0
 /** CarAlerts.lowVolts: under this the 12 V battery shows in red. */
 private const val LOW_VOLTS = 12.0
 
-private enum class Sheet { FIND, SETTINGS }
+private enum class Sheet { FIND, SETTINGS, SCHEDULE, UNLOCK }
 
 /**
  * The one screen: the car's name, battery and range on a swipeable gauge, Climate, the action
@@ -90,10 +96,21 @@ private enum class Sheet { FIND, SETTINGS }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(controller: CarController, state: CarState, initialSheet: String? = null) {
+fun HomeScreen(controller: CarController, state: CarState, unlock: UnlockController, notifier: Notifier, alerts: CarAlerts, initialSheet: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var sheet by remember { mutableStateOf(if (initialSheet == "find") Sheet.FIND else null) }
+    val unlockState by unlock.state.collectAsStateWithLifecycle()
+    var sheet by remember {
+        mutableStateOf(
+            when (initialSheet) {
+                "find" -> Sheet.FIND
+                "schedule" -> Sheet.SCHEDULE
+                "settings" -> Sheet.SETTINGS
+                "unlock" -> Sheet.UNLOCK
+                else -> null
+            },
+        )
+    }
     var toast by remember { mutableStateOf<ToastItem?>(null) }
     var confirmLowClimate by remember { mutableStateOf(false) }
     // Ticks, so the climate countdown and the charge estimate move on their own.
@@ -111,6 +128,8 @@ fun HomeScreen(controller: CarController, state: CarState, initialSheet: String?
         var leftAt: Instant? = null
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             now = Instant.now()
+            // A purchase approved or made elsewhere while Klar was away.
+            launch { unlock.refresh() }
             try {
                 controller.whileInForeground(leftAt?.let { Duration.between(it, Instant.now()).seconds })
             } finally {
@@ -136,8 +155,12 @@ fun HomeScreen(controller: CarController, state: CarState, initialSheet: String?
         }
     }
 
-    fun startClimate() {
-        // TODO(step 3): ask for the unlock (UnlockSheet) where iOS does; every control works for now.
+    /** Runs a control that needs Klar unlocked, or offers the unlock instead. */
+    fun pro(action: () -> Unit) {
+        if (unlock.isUnlocked(state.isDemo)) action() else sheet = Sheet.UNLOCK
+    }
+
+    fun startClimate() = pro {
         val s = state.status
         if (s != null && s.isPluggedIn != true && (s.stateOfCharge ?: 100.0) < CLIMATE_LOW_SOC) confirmLowClimate = true
         else controller.perform(RemoteCommand.PRECONDITION_ON)
@@ -182,7 +205,7 @@ fun HomeScreen(controller: CarController, state: CarState, initialSheet: String?
                     Hero(controller, state, now, compact = minHeight < 720.dp, onSettings = { sheet = Sheet.SETTINGS })
                     Gauges(state, now, Modifier.weight(1f).graphicsLayer { alpha = if (Texts.reportDays(state, now)) 0.45f else 1f })
                     Facts(state)
-                    Controls(controller, state, now, onClimate = ::startClimate, onFind = { sheet = Sheet.FIND })
+                    Controls(controller, state, now, onClimate = ::startClimate, onFind = { sheet = Sheet.FIND }, onSchedule = { pro { sheet = Sheet.SCHEDULE } }, pro = ::pro)
                 }
             }
         }
@@ -215,19 +238,12 @@ fun HomeScreen(controller: CarController, state: CarState, initialSheet: String?
         )
     }
 
+    val askNotifications = rememberNotificationAsk(notifier)
     when (sheet) {
-        Sheet.FIND -> FindCarSheet(controller, state, now, onDismiss = { sheet = null })
-        Sheet.SETTINGS -> ModalBottomSheet(onDismissRequest = { sheet = null }, containerColor = V.surface) {
-            Column(Modifier.padding(horizontal = V.gutter).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.settings).uppercase(), style = V.eyebrow, color = V.textMuted)
-                Text(state.carName, style = V.title, color = V.text)
-                // TODO(step 3): the rest of SettingsSheet (name, plate, units, schedules, subscription).
-                VButton(stringResource(if (state.isDemo) R.string.leave_sample else R.string.sign_out), prominent = false) {
-                    sheet = null
-                    scope.launch { controller.signOut() }
-                }
-            }
-        }
+        Sheet.FIND -> FindCarSheet(controller, state, now, onDismiss = { sheet = null }, pro = ::pro)
+        Sheet.SETTINGS -> SettingsSheet(controller, state, unlockState, alerts, notifier, now, onUnlock = { sheet = Sheet.UNLOCK }, onDismiss = { sheet = null })
+        Sheet.SCHEDULE -> ScheduleSheet(controller, state, onDismiss = { sheet = null }, askNotifications = askNotifications)
+        Sheet.UNLOCK -> UnlockSheet(unlock, unlockState, now, onDismiss = { sheet = null })
         null -> Unit
     }
 }
@@ -380,7 +396,15 @@ private fun Facts(state: CarState) {
 
 /** Climate (and Charge now), the action tiles and the lock slider. */
 @Composable
-private fun Controls(controller: CarController, state: CarState, now: Instant, onClimate: () -> Unit, onFind: () -> Unit) {
+private fun Controls(
+    controller: CarController,
+    state: CarState,
+    now: Instant,
+    onClimate: () -> Unit,
+    onFind: () -> Unit,
+    onSchedule: () -> Unit,
+    pro: (() -> Unit) -> Unit,
+) {
     // A car that doesn't list a command at all doesn't get its button.
     fun offers(command: RemoteCommand) = state.availability(command) != Availability.UNSUPPORTED
     fun tile(command: RemoteCommand): TileState = when {
@@ -417,7 +441,7 @@ private fun Controls(controller: CarController, state: CarState, now: Instant, o
             if (canChargeNow) {
                 Box(
                     Modifier.size(60.dp).glassCapsule().pressable(enabled = !state.isRunning(RemoteCommand.CHARGE_NOW)) {
-                        controller.perform(RemoteCommand.CHARGE_NOW)
+                        pro { controller.perform(RemoteCommand.CHARGE_NOW) }
                     },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -434,7 +458,7 @@ private fun Controls(controller: CarController, state: CarState, now: Instant, o
                 ActionTile(
                     R.drawable.ph_sun, stringResource(if (horn) R.string.horn_lights_tile else R.string.flash_lights), tile(find), Modifier.weight(1f),
                     busyTitle = stringResource(if (horn) R.string.honking else R.string.flashing),
-                ) { controller.perform(find) }
+                ) { pro { controller.perform(find) } }
             }
             if (offers(RemoteCommand.LOCATE)) {
                 ActionTile(R.drawable.ph_map_pin, stringResource(R.string.find), tile(RemoteCommand.LOCATE), Modifier.weight(1f), busyTitle = stringResource(R.string.locating), onClick = onFind)
@@ -451,9 +475,10 @@ private fun Controls(controller: CarController, state: CarState, now: Instant, o
                     stringResource(if (unlocked) R.string.unlocked_tile else if (open == RemoteCommand.LIFTGATE_UNLOCK) R.string.liftgate else R.string.boot),
                     tileState, Modifier.weight(1f),
                     busyTitle = stringResource(if (locking) R.string.locking_tile else R.string.unlocking_tile),
-                ) { controller.perform(if (unlocked) state.bootLockCommand else open) }
+                ) { pro { controller.perform(if (unlocked) state.bootLockCommand else open) } }
             }
-            // TODO(step 3): the Schedule tile (car timers).
+            // Schedules start the heating, so they go where the heating does.
+            if (offers(RemoteCommand.PRECONDITION_ON)) ScheduleTile(state, now, Modifier.weight(1f), onSchedule)
         }
 
         // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
@@ -463,7 +488,36 @@ private fun Controls(controller: CarController, state: CarState, now: Instant, o
             busy = state.isBusy || state.availability(RemoteCommand.LOCK) != Availability.AVAILABLE,
         ) { unlock ->
             // The full slide is the confirmation; no question on top of it.
-            controller.perform(if (unlock) RemoteCommand.UNLOCK else RemoteCommand.LOCK)
+            pro { controller.perform(if (unlock) RemoteCommand.UNLOCK else RemoteCommand.LOCK) }
+        }
+    }
+}
+
+/** The next schedule's ready time and day, "Off" when none is on, or "Schedule" to set the first. */
+@Composable
+private fun ScheduleTile(state: CarState, now: Instant, modifier: Modifier, onClick: () -> Unit) {
+    val next = state.nextSchedule(now)
+    Column(
+        modifier.height(78.dp).glassTile().pressable(onClick = onClick).padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when {
+            next != null -> {
+                Text(next.first.readyTimeText, style = V.sora(19.sp, FontWeight.SemiBold, (-0.5).sp), color = V.text, maxLines = 1)
+                Text(
+                    DateTimeFormatter.ofPattern("EEE", Locale.getDefault()).format(next.second.atZone(ZoneId.systemDefault())),
+                    style = V.sora(14.sp), color = V.textMuted, maxLines = 1,
+                )
+            }
+            state.schedules.isNotEmpty() -> {
+                PhIcon(R.drawable.ph_clock, 26.dp, V.textFaint)
+                Text(stringResource(R.string.off), style = V.sora(14.sp), color = V.textMuted, maxLines = 1)
+            }
+            else -> {
+                PhIcon(R.drawable.ph_clock, 26.dp)
+                Text(stringResource(R.string.schedule), style = V.sora(14.sp), color = V.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

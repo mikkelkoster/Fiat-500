@@ -1,6 +1,7 @@
 package dk.koster.klar.model
 
 import dk.koster.klar.core.CarLocation
+import dk.koster.klar.core.PreheatSchedule
 import dk.koster.klar.core.RemoteCommand
 import dk.koster.klar.core.TripMeter
 import dk.koster.klar.core.UconnectAccount
@@ -16,6 +17,7 @@ import java.time.Instant
  *   adb shell am start -n dk.koster.klar/.MainActivity --ez preheatDemo true \
  *       [--es demoScreen home|find|charging|preheating|onboarding] [--es demoSoc 24] \
  *       [--ez demoUnlocked true] [--ez demoUnplugged true] [--ez demoLoading true] [--es demoLock unknown]
+ *       [--es demoScreen schedule|unlock|settings] [--ez demoLocked true] [--ez demoNoProducts true] [--ez demoOtherTimer true]
  */
 data class DemoOptions(
     /** Launched as the demo (`-preheatDemo`), not chosen on the welcome screen. */
@@ -30,6 +32,12 @@ data class DemoOptions(
     val fuel: Double? = null,
     val name: String? = null,
     val reportAgeHours: Double = 0.0,
+    /** The sample car as someone who hasn't paid (iOS `demoLocked`), for the paywall. */
+    val locked: Boolean = false,
+    /** Debug builds: the pretend store has no products, as before the Play Console has them. */
+    val noProducts: Boolean = false,
+    /** A timer set in the car that isn't Klar's (iOS `-demoOtherTimer`). */
+    val otherTimer: Boolean = false,
 )
 
 object Demo {
@@ -62,6 +70,12 @@ object Demo {
             fuelRangeUnit = options.fuel?.let { "km" },
         )
     }
+
+    /** Weekday mornings, and a later weekend one that runs plugged in or not. */
+    fun schedules() = listOf(
+        PreheatSchedule(readyHour = 7, readyMinute = 30, leadMinutes = 20, weekdays = setOf(2, 3, 4, 5, 6)),
+        PreheatSchedule(readyHour = 9, readyMinute = 0, leadMinutes = 20, weekdays = setOf(1, 7), onlyWhenPluggedIn = false),
+    )
 
     /** Kongens Nytorv, Copenhagen. */
     fun location(now: Instant) = CarLocation(latitude = 55.6805, longitude = 12.5853, updatedAt = now.minusSeconds(12 * 60))

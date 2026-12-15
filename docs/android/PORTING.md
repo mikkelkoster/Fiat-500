@@ -48,6 +48,17 @@ Line counts as of Dec 2026. "Port" = rewrite in Kotlin with the same behaviour (
    Done: `model/CarController` (port of CarModel, unit-tested with a fake client), Keystore
    AES-GCM + DataStore account store, sample car, Compose UI (screenshots in android/screenshots).
    Left as TODOs: map tiles (Find shows coordinates + Open in Google Maps), wakeQuietly,
-   stale/package cards, schedule tile, weather, the paid gate on Unlock (step 3).
+   stale/package cards, weather. (Schedule tile and the paid gate: done in step 3.)
 3. Schedules (car timers), alerts, trial + Play Billing.
+   Done: schedules written into the car's timer slots (CarController, port of CarModel's sync)
+   with ScheduleSheet and the home tile; for cars without timers one exact alarm (inexact
+   window if the exact-alarm permission is off) runs the start through WorkManager, and only a
+   failed start posts "Climate for HH:MM / Start now". CarAlerts → notification channels, with
+   the POST_NOTIFICATIONS ask and a 30-minute periodic read-only WorkManager job (never wakes
+   the car). Unlock: 14-day trial, free commands, paywall; `Billing` interface with PlayBilling
+   (Play Billing 9.2.1) for release and FakeBilling for debug, tests and the sample car; product
+   ids `klar_plus_monthly` / `klar_plus_yearly` in `model/Unlock.kt`. Strings en/da/es/it.
+   Not done: grandfathered/one-time unlock (never sold on Android), server-side purchase
+   verification, Play free-trial offers (the trial is local, so it restarts on reinstall),
+   Settings beyond subscription + alerts + sign out (step 4).
 4. Widgets, trips, arrival estimate; later Wear OS / Android Auto.

@@ -30,6 +30,17 @@ class MainActivity : ComponentActivity() {
         setContent { KlarTheme { KlarApp(launch) } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as KlarApplication).graph.activity = java.lang.ref.WeakReference(this)
+    }
+
+    override fun onPause() {
+        val graph = (application as KlarApplication).graph
+        if (graph.activity?.get() === this) graph.activity = null
+        super.onPause()
+    }
+
     /**
      * The iOS demo launch arguments as intent extras, for emulator runs and screenshots, e.g.
      * `--ez preheatDemo true --es demoScreen find`. `demoScreen signin` opens the sign-in step
@@ -51,6 +62,9 @@ class MainActivity : ComponentActivity() {
             fuel = extras.getString("demoFuel")?.toDoubleOrNull(),
             name = extras.getString("demoName"),
             reportAgeHours = extras.getString("demoReportAge")?.toDoubleOrNull() ?: 0.0,
+            locked = extras.getBoolean("demoLocked"),
+            noProducts = extras.getBoolean("demoNoProducts"),
+            otherTimer = extras.getBoolean("demoOtherTimer"),
         )
     }
 }
@@ -63,7 +77,7 @@ fun KlarApp(launch: DemoOptions?, model: CarViewModel = viewModel()) {
         when {
             !state.loaded -> Unit
             !state.hasAccount -> OnboardingScreen(model.controller, initialStep = if (launch?.screen == "signin") 2 else 0)
-            else -> HomeScreen(model.controller, state, initialSheet = launch?.screen)
+            else -> HomeScreen(model.controller, state, model.unlock, model.graph.notifier, model.graph.alerts, initialSheet = launch?.screen)
         }
     }
 }

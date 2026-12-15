@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -181,13 +184,66 @@ fun ActionTile(
                 else PhIcon(icon, 26.dp, color)
             }
         }
-        Text(
+        // One line that shrinks to fit, as iOS's minimumScaleFactor(0.7).
+        androidx.compose.foundation.text.BasicText(
             if (state == TileState.PENDING) busyTitle ?: title else title,
-            style = V.sora(14.sp),
-            color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = V.sora(14.sp).copy(color = color),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 }
 
 /** `alert`: something left open (the boot unlocked); red, and a tap closes it. */
 enum class TileState { IDLE, ACTIVE, ALERT, PENDING, UNAVAILABLE }
+
+/** The app's switch: a capsule that turns green with the knob to the right (VSwitch). */
+@Composable
+fun VSwitch(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+    val offset by androidx.compose.animation.core.animateDpAsState(if (checked) 22.dp else 2.dp, label = "knob")
+    val track by androidx.compose.animation.animateColorAsState(if (checked) V.positive else V.outline, label = "track")
+    Box(
+        modifier
+            .size(width = 51.dp, height = 31.dp)
+            .clip(CircleShape)
+            .background(track)
+            .toggleableSemantics(checked, label)
+            .pressable(role = Role.Switch) { onChange(!checked) },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.padding(start = offset).size(27.dp).clip(CircleShape).background(Color.White))
+    }
+}
+
+private fun Modifier.toggleableSemantics(checked: Boolean, label: String?) = this.then(
+    Modifier.semantics {
+        stateDescription = if (checked) "On" else "Off"
+        if (label != null) contentDescription = label
+    },
+)
+
+/** The top of a sheet: an eyebrow, a title and the close button (VSheetHeader). */
+@Composable
+fun VSheetHeader(eyebrow: String, title: String, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = V.gutter).padding(top = 14.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(eyebrow.uppercase(), style = V.eyebrow, color = V.textMuted)
+            Text(title, style = V.title, color = V.text)
+        }
+        Spacer(Modifier.width(12.dp))
+        VCloseButton(onClose)
+    }
+}
+
+/** A row with a title and a switch, on a raised card (VSwitchRow). */
+@Composable
+fun VSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(V.radiusCard)).background(V.raised).padding(start = 20.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = V.body, color = V.text, modifier = Modifier.weight(1f))
+        VSwitch(checked, onChange, label = title)
+    }
+}

@@ -3,6 +3,7 @@ package dk.koster.klar.model
 import dk.koster.klar.core.CarLocation
 import dk.koster.klar.core.OperationResult
 import dk.koster.klar.core.RemoteCommand
+import dk.koster.klar.core.ScheduleService
 import dk.koster.klar.core.UconnectAccount
 import dk.koster.klar.core.UconnectClient
 import dk.koster.klar.core.Vehicle
@@ -24,6 +25,11 @@ interface CarClient {
     suspend fun location(vin: String): CarLocation
     suspend fun send(command: RemoteCommand, vin: String): String
     suspend fun waitForResult(vin: String, correlationId: String, timeout: Duration = 90.seconds): OperationResult
+    /** Both status replies as Fiat sends them: the car's own timer slots are in `status.evInfo`. */
+    suspend fun rawStatus(vin: String): Map<String, Any?> = throw UnsupportedOperationException("rawStatus")
+    /** Writes all of the car's timer slots; returns the correlation id to wait on. */
+    suspend fun setCarSchedules(vin: String, service: ScheduleService, slots: List<Map<String, Any?>>): String =
+        throw UnsupportedOperationException("setCarSchedules")
 }
 
 class UconnectCarClient(private val client: UconnectClient) : CarClient {
@@ -37,6 +43,9 @@ class UconnectCarClient(private val client: UconnectClient) : CarClient {
     override suspend fun send(command: RemoteCommand, vin: String) = client.send(command, vin)
     override suspend fun waitForResult(vin: String, correlationId: String, timeout: Duration) =
         client.waitForResult(vin, correlationId, timeout)
+    override suspend fun rawStatus(vin: String) = client.rawStatus(vin)
+    override suspend fun setCarSchedules(vin: String, service: ScheduleService, slots: List<Map<String, Any?>>) =
+        client.setCarSchedules(vin, service, slots)
 }
 
 /** The brand account (Keychain.swift's AccountStore): email, password, PIN, brand and region. */

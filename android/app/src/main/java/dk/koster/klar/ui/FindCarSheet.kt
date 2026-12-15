@@ -65,7 +65,7 @@ import kotlin.coroutines.resume
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDismiss: () -> Unit) {
+fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDismiss: () -> Unit, pro: (() -> Unit) -> Unit = { it() }) {
     val context = LocalContext.current
     val location = state.location
     var address by remember { mutableStateOf<String?>(null) }
@@ -145,7 +145,7 @@ fun FindCarSheet(controller: CarController, state: CarState, now: Instant, onDis
                     stringResource(if (flashing) R.string.flashing else R.string.flash_lights), Modifier.weight(1f),
                     icon = R.drawable.ph_sun, prominent = false, loading = flashing,
                     enabled = !state.isBusy && state.availability(state.findCommand) == Availability.AVAILABLE,
-                ) { controller.perform(state.findCommand) }
+                ) { pro { controller.perform(state.findCommand) } }
             }
         }
     }

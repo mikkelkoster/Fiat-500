@@ -1,6 +1,8 @@
 package dk.koster.klar.model
 
 import dk.koster.klar.core.CarLocation
+import dk.koster.klar.core.CarTimerSlot
+import dk.koster.klar.core.PreheatSchedule
 import dk.koster.klar.core.OperationResult
 import dk.koster.klar.core.RemoteCommand
 import dk.koster.klar.core.Vehicle
@@ -8,6 +10,7 @@ import dk.koster.klar.core.VehicleStatus
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -62,7 +65,23 @@ data class CarState(
     val lockSetAt: Instant? = null,
     val chargeSamples: List<ChargeSample> = emptyList(),
     val refreshing: Boolean = false,
+    val schedules: List<PreheatSchedule> = emptyList(),
+    /** Schedules the car keeps in its own timers; the rest are Klar's to start. */
+    val schedulesInCar: Set<UUID> = emptySet(),
+    val carTimerSync: CarTimerSync = CarTimerSync.Idle,
+    /** Whether this car keeps Klar's schedules itself, as of the last time Klar looked. */
+    val carKeepsTimers: Boolean = false,
+    /** Timers switched on in the car that aren't Klar's schedules, as of the last look. */
+    val otherCarTimers: List<CarTimerSlot.Info> = emptyList(),
 ) {
+    /** The schedules Klar starts itself: switched on and not kept by the car. */
+    val reminderSchedules: List<PreheatSchedule> get() = schedules.filter { it.isEnabled && it.id !in schedulesInCar }
+
+    /** The schedule that runs next and when the car will be warm. */
+    fun nextSchedule(now: Instant): Pair<PreheatSchedule, Instant>? = ScheduleTiming.nextReady(schedules, now)
+
+    val syncNote: SyncNote? get() = SyncNote.of(schedules, schedulesInCar, carTimerSync, carKeepsTimers)
+
     val vehicle: Vehicle? get() = vehicles.firstOrNull { it.vin == selectedVin }
 
     /** Range left in km, from the status in whatever unit Fiat sent; the tank's where there's no battery range. */

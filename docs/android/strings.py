@@ -75,8 +75,61 @@ S = [
  ('command_rejected', 'The car rejected the command: %@'),
  ('unexpected_response', 'Unexpected response: %@'),
  ('pin_not_accepted', "PIN not accepted. Use the PIN you chose in your car brand's app."),
+ # Schedules (step 3)
+ ('schedule', 'Schedule'), ('ready_when_you_leave', 'Ready when you leave'), ('try_again', 'Try again'),
+ ('also_on_in_car', 'Also on in the car'), ('turn_off', 'Turn off'), ('saving_to_car', 'Saving to the car…'),
+ ('saved_in_car', 'Saved in the car. It runs on time, even with your phone off.'),
+ ('sync_failed', "Couldn't save to the car. %@ Until then, Klar starts the climate from your phone."),
+ ('sync_unsupported', "This car can't keep timers, so Klar starts the climate from your phone."),
+ ('sync_some', 'The car has room for %lld. Klar starts the others from your phone.'),
+ ('sync_reminders', 'Klar starts the climate from your phone.'),
+ ('add_schedule', 'Add schedule'), ('new_schedule', 'New schedule'), ('edit_schedule', 'Edit schedule'),
+ ('leave_at', 'Leave at'), ('repeat', 'Repeat'), ('once', 'Once'), ('day', 'Day'),
+ ('time_passed', 'That time has passed. Pick a later time or another day.'),
+ ('only_when_plugged_in', 'Only when plugged in'), ('save_schedule', 'Save schedule'), ('delete_schedule', 'Delete schedule'),
+ ('off', 'Off'), ('start_now', 'Start now'), ('lock', 'Lock'), ('edit', 'Edit'),
+ ('climate_for', 'Climate for %@'), ('tap_start_now', 'Tap Start now to have the car ready on time.'),
+ ('car_didnt_take_timers', "The car didn't take the timers."),
+ # Alerts (step 3)
+ ('alerts', 'Alerts'), ('alert_charged', 'Charging finished'), ('alert_low', 'Battery low'), ('alert_unlocked', 'Left unlocked'),
+ ('alert_service', 'Service due'), ('alert_low_voltage', '12 V battery low'),
+ ('confirm_charged', 'Charging finished alerts are on'), ('confirm_low', 'Battery low alerts are on'),
+ ('confirm_unlocked', 'Left unlocked alerts are on'), ('confirm_service', 'Service due alerts are on'),
+ ('confirm_low_voltage', '12 V battery low alerts are on'), ('this_is_how', "This is how they'll arrive."),
+ ('charged', 'Charged'), ('stopped_charging_at', '%@ stopped charging at %@'),
+ ('still_plugged_in', "Still plugged in. If you didn't expect it, your charger or power company may have paused it."),
+ ('is_charged', '%@ is charged'), ('is_at', '%@ is at %lld %% · %@.'), ('a_or_b', '%@ or %@'),
+ ('due_service', '%@ is due a service'), ('in_time', 'In %@.'), ('low_voltage_title', '%@: 12 V battery low'),
+ ('low_voltage_body', 'It reads %@ V. Driving or charging the car tops it up.'), ('is_unlocked', '%@ is unlocked'),
+ ('since_time', 'Since %@.'), ('should_be_charged', '%@ should be charged by now'),
+ ('expected_to_finish', 'The car expected to finish at %@. Open Klar to see the battery.'),
+ ('open_settings', 'Open Settings'),
+ ('notifications_off_android', 'Notifications are off for Klar in Android settings.'),
+ ('background_restricted', "Background use is restricted for Klar, so it can only check the car while it's open."),
+ ('battery_saver_on', 'Battery Saver is on, so Android lets Klar check the car less often.'),
+ # Unlock (step 3)
+ ('trial_two_days_left', 'Two days left of your free trial. Subscribe to keep climate, schedules and locking.'),
+ ('play_didnt_answer', "Google Play didn't answer. Check the connection and try again."),
+ ('not_available_yet', "Subscriptions aren't available yet. Try again later."),
+ ('no_subscription_found', 'No subscription found for this Google account.'),
+ ('waiting_for_approval', "Waiting for approval. Klar unlocks as soon as it's approved."),
+ ('locked_message', "Climate, locking and lights are part of Klar's subscription. Open Klar to subscribe."),
+ ('subscription', 'Subscription'), ('unlock_klar', 'Unlock Klar'),
+ ('feature_climate_schedules', 'Climate and schedules'), ('feature_lock_lights', 'Lock, unlock and lights'),
+ ('addon_title', 'Klar is an add-on'),
+ ('addon_body', "You still need your car brand's own paid plan (My Remote, Connect PLUS on newer Fiats, or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights and the boot. Battery, range, location and alerts stay free."),
+ ('subscribe', 'Subscribe'), ('restore', 'Restore'), ('terms', 'Terms'), ('privacy', 'Privacy'),
+ ('yearly', 'Yearly'), ('monthly', 'Monthly'), ('a_year', 'a year'), ('a_month', 'a month'), ('saving_percent', '−%lld %%'),
+ ('renews_yearly', '%@ a year. Renews automatically until you cancel in Google Play.'),
+ ('renews_monthly', '%@ a month. Renews automatically until you cancel in Google Play.'),
+ ('subscription_active', 'Subscription active. Thank you.'),
+ ('open_on_sample', 'Open on the sample car. Unlock to use it all with your own car.'),
+ ('klar_plus_pitch', 'Climate, schedules and locking'),
+ ('manage', 'Manage'), ('unlock', 'Unlock'),
 ]
-PLURALS = [('last_report_hours', 'Last report %@ · %lld hours ago')]
+PLURALS = [('last_report_hours', 'Last report %@ · %lld hours ago'), ('n_days', '%lld days'),
+           ('trial_days_left', '%lld days of free use left'),
+           ('open_for_more_days', 'Everything is open for %lld more days. Subscribe to keep it.')]
 
 def step(n, of):
     base = {l: cat['Step %d of 4' % n]['localizations'][l]['stringUnit']['value'] for l in LANGS}
@@ -91,6 +144,61 @@ MANUAL = {
    'it': 'I tuoi dati di accesso restano cifrati su questo telefono e vanno solo a %@. Klar non ha server propri.'},
  'open_in_maps': {'da': 'Åbn i Google Maps', 'es': 'Abrir en Google Maps', 'it': 'Apri in Google Maps'},
  'back': {'da': 'Tilbage', 'es': 'Atrás', 'it': 'Indietro'},
+ # Step 3: Android wording where iOS names its own settings, the App Store or CarPlay, and where
+ # Klar starts a schedule itself instead of reminding (Android can run code at a set time).
+ 'sync_failed': {
+   'da': 'Kunne ikke gemme i bilen. %@ Indtil da starter Klar klimaet fra din telefon.',
+   'es': 'No se pudo guardar en el coche. %@ Hasta entonces, Klar enciende el clima desde tu teléfono.',
+   'it': "Impossibile salvare nell'auto. %@ Fino ad allora Klar avvia il clima dal tuo telefono."},
+ 'sync_unsupported': {
+   'da': 'Denne bil kan ikke gemme timere, så Klar starter klimaet fra din telefon.',
+   'es': 'Este coche no puede guardar temporizadores, así que Klar enciende el clima desde tu teléfono.',
+   'it': 'Questa auto non può memorizzare timer, quindi Klar avvia il clima dal tuo telefono.'},
+ 'sync_some': {
+   'da': 'Bilen har plads til %lld. Klar starter de øvrige fra din telefon.',
+   'es': 'El coche tiene sitio para %lld. Klar enciende las demás desde tu teléfono.',
+   'it': "L'auto ha spazio per %lld. Klar avvia gli altri dal tuo telefono."},
+ 'sync_reminders': {
+   'da': 'Klar starter klimaet fra din telefon.',
+   'es': 'Klar enciende el clima desde tu teléfono.',
+   'it': 'Klar avvia il clima dal tuo telefono.'},
+ 'notifications_off_android': {
+   'da': 'Notifikationer er slået fra for Klar i Android-indstillinger.',
+   'es': 'Las notificaciones están desactivadas para Klar en los ajustes de Android.',
+   'it': 'Le notifiche sono disattivate per Klar nelle impostazioni di Android.'},
+ 'background_restricted': {
+   'da': 'Brug i baggrunden er begrænset for Klar, så Klar kun kan tjekke bilen, mens appen er åben.',
+   'es': 'El uso en segundo plano está restringido para Klar, así que solo puede consultar el coche mientras está abierta.',
+   'it': "L'uso in background è limitato per Klar, quindi può controllare l'auto solo quando è aperta."},
+ 'battery_saver_on': {
+   'da': 'Batterisparefunktion er slået til, så Android lader Klar tjekke bilen sjældnere.',
+   'es': 'El ahorro de batería está activado, así que Android deja que Klar consulte el coche con menos frecuencia.',
+   'it': "Il risparmio energetico è attivo, quindi Android lascia controllare l'auto a Klar meno spesso."},
+ 'play_didnt_answer': {
+   'da': 'Google Play svarede ikke. Tjek forbindelsen og prøv igen.',
+   'es': 'Google Play no respondió. Comprueba la conexión e inténtalo de nuevo.',
+   'it': 'Google Play non ha risposto. Controlla la connessione e riprova.'},
+ 'not_available_yet': {
+   'da': 'Abonnementer er ikke tilgængelige endnu. Prøv igen senere.',
+   'es': 'Las suscripciones aún no están disponibles. Inténtalo más tarde.',
+   'it': 'Gli abbonamenti non sono ancora disponibili. Riprova più tardi.'},
+ 'no_subscription_found': {
+   'da': 'Intet abonnement fundet for denne Google-konto.',
+   'es': 'No se encontró ninguna suscripción para esta cuenta de Google.',
+   'it': 'Nessun abbonamento trovato per questo account Google.'},
+ 'addon_body': {
+   'da': 'Du skal stadig have bilmærkets egen betalte pakke (My Remote, Connect PLUS på nyere Fiat eller Uconnect Services). Klars abonnement låser op for klima, tidsplaner, lås, lys og bagagerum. Batteri, rækkevidde, placering og advarsler er stadig gratis.',
+   'es': 'Sigues necesitando el plan de pago de tu marca (My Remote, Connect PLUS en los Fiat más nuevos o Uconnect Services). La suscripción de Klar desbloquea el clima, los horarios, el cierre, las luces y el maletero. La batería, la autonomía, la ubicación y los avisos siguen siendo gratis.',
+   'it': "Serve comunque il piano a pagamento del marchio (My Remote, Connect PLUS sulle Fiat più recenti o Uconnect Services). L'abbonamento di Klar sblocca clima, programmi, chiusura, luci e bagagliaio. Batteria, autonomia, posizione e avvisi restano gratis."},
+ 'renews_yearly': {
+   'da': '%@ om året. Fornyes automatisk, indtil du opsiger i Google Play.',
+   'es': '%@ al año. Se renueva automáticamente hasta que lo canceles en Google Play.',
+   'it': "%@ all'anno. Si rinnova automaticamente finché non lo annulli in Google Play."},
+ 'renews_monthly': {
+   'da': '%@ om måneden. Fornyes automatisk, indtil du opsiger i Google Play.',
+   'es': '%@ al mes. Se renueva automáticamente hasta que lo canceles en Google Play.',
+   'it': '%@ al mese. Si rinnova automaticamente finché non lo annulli in Google Play.'},
+ 'klar_plus_pitch': {'da': 'Klima, tidsplaner og låsning', 'es': 'Clima, programaciones y cierre', 'it': 'Clima, programmazioni e chiusura'},
 }
 
 def conv(v):
@@ -100,8 +208,10 @@ def conv(v):
         tok = m.group(0)
         if tok == '%%': return '%%'
         n[0] += 1
+        m2 = re.match(r'%(\d+)\$(.*)', tok)
+        if m2: return '%%%s$%s' % (m2.group(1), 'd' if m2.group(2) in ('lld', 'd', 'ld') else 's')
         return '%%%d$%s' % (n[0], 'd' if tok in ('%lld', '%d', '%ld') else 's')
-    v = re.sub(r'%%|%lld|%ld|%d|%@', rep, v)
+    v = re.sub(r'%%|%\d+\$(?:lld|ld|d|@)|%lld|%ld|%d|%@', rep, v)
     v = v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
     v = v.replace('\\', '\\\\').replace("'", "\\'").replace('"', '\\"').replace('\n', '\\n')
     if v.startswith('@') or v.startswith('?'): v = '\\' + v
