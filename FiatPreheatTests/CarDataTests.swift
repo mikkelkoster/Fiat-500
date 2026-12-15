@@ -190,6 +190,9 @@ final class RegionTests: XCTestCase {
         XCTAssertEqual(Brand.alfaRomeo.regionsToTry(countryCode: "AU"), [.asia, .europe, .northAmerica])
         XCTAssertEqual(Brand.ram.regionsToTry(countryCode: "DK"), [.northAmerica], "Ram is only sold in North America")
         XCTAssertEqual(Brand.fiat.regionsToTry(countryCode: nil).first, .europe)
+        XCTAssertEqual(Brand.lancia.regionsToTry(countryCode: "US"), [.europe], "Lancia is only sold in Europe")
+        XCTAssertEqual(Brand.abarth.config(in: .europe).gigyaURL, Brand.fiat.config(in: .europe).gigyaURL, "Abarth signs in through Fiat")
+        XCTAssertEqual(Brand.lancia.config(in: .europe).gigyaURL, Brand.jeep.config(in: .europe).gigyaURL, "Lancia signs in through Jeep")
     }
 }
 

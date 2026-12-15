@@ -25,7 +25,7 @@ struct UconnectConfig: Sendable {
 /// The car brands Varme signs in to. Each brand has its own login service; the car data behind
 /// it is Stellantis' shared Uconnect platform, one for Europe and Asia, one for the Americas.
 enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
-    case fiat, jeep, alfaRomeo, maserati, chrysler, dodge, ram
+    case fiat, jeep, alfaRomeo, maserati, chrysler, dodge, ram, abarth, lancia
 
     var id: String { rawValue }
 
@@ -38,13 +38,15 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
         case .chrysler: "Chrysler"
         case .dodge: "Dodge"
         case .ram: "Ram"
+        case .abarth: "Abarth"
+        case .lancia: "Lancia"
         }
     }
 
     /// What the brand calls the paid package that unlocks remote commands.
     var remotePackageName: String {
         switch self {
-        case .fiat, .alfaRomeo, .jeep, .maserati: "My Remote"
+        case .fiat, .alfaRomeo, .jeep, .maserati, .abarth, .lancia: "My Remote"
         case .chrysler, .dodge, .ram: "Uconnect Services"
         }
     }
@@ -57,6 +59,9 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
         case .alfaRomeo: [.europe, .northAmerica, .asia]
         case .maserati: [.europe, .northAmerica, .asia]
         case .chrysler, .dodge, .ram: [.northAmerica]
+        // Abarth signs in through Fiat's login; the Lancia Ypsilon Electric through Jeep's (reported by py-uconnect users).
+        case .abarth: [.europe, .northAmerica, .asia]
+        case .lancia: [.europe]
         }
     }
 
@@ -107,6 +112,8 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
 
     private func login(in region: Region) -> (String, String) {
         switch (self, region) {
+        case (.abarth, _): Brand.fiat.login(in: region)
+        case (.lancia, _): Brand.jeep.login(in: region)
         case (.fiat, .europe): ("https://loginmyuconnect.fiat.com", "3_mOx_J2dRgjXYCdyhchv3b5lhi54eBcdCTX4BI8MORqmZCoQWhA0mV2PTlptLGUQI")
         case (.fiat, .northAmerica): ("https://login-us.fiat.com", "3_WfFvlZJwcSdOD0LFQCngUV3W390R4Yshpuq3RsZvnV4VG0c9Q6R0RtDwcXc8dTrI")
         case (.fiat, .asia): ("https://login-iap.fiat.com", "4_YAQNaPqdPEUbbzhvhunKAA")
@@ -129,8 +136,8 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
     private func brandCode(in region: Region) -> String {
         if region == .northAmerica { return "ALL" }
         switch self {
-        case .fiat: return "FIAT"
-        case .jeep: return "REST"
+        case .fiat, .abarth: return "FIAT"
+        case .jeep, .lancia: return "REST"
         case .alfaRomeo: return "ALFAROMEO"
         case .maserati: return "MASERATI"
         case .chrysler, .dodge, .ram: return "ALL"

@@ -68,6 +68,7 @@ struct OnboardingFlow: View {
                 VStack(spacing: 10) {
                     HStack(spacing: 16) { ForEach([Brand.fiat, .jeep, .alfaRomeo, .maserati]) { BrandMark(brand: $0, scale: 0.6) } }
                     HStack(spacing: 16) { ForEach([Brand.chrysler, .dodge, .ram]) { BrandMark(brand: $0, scale: 0.6) } }
+                    HStack(spacing: 16) { ForEach([Brand.abarth, .lancia]) { BrandMark(brand: $0, scale: 0.6) } }
                 }
                 .foregroundStyle(V.text)
                 .opacity(0.6)
@@ -401,7 +402,7 @@ struct BrandMark: View {
             case .maserati: logo("logo-maserati", 26)
             case .dodge: logo("logo-dodge", 13)
             case .ram: logo("logo-ram", 12)
-            case .alfaRomeo, .chrysler:
+            case .alfaRomeo, .chrysler, .abarth, .lancia:
                 Text(brand.name.uppercased()).font(V.sora(13 * scale, .semibold)).tracking(2 * scale).lineLimit(1).fixedSize()
             }
         }
