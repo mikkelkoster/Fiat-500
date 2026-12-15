@@ -75,7 +75,9 @@ struct CarHero: View {
 
         }
         .frame(height: height)
-        .clipped()
+        // Keeps the light inside the hero, but leaves room around it for the settings button,
+        // whose glass swells past its edge while pressed.
+        .clipShape(Rectangle().inset(by: drawsLight ? 0 : -16))
     }
 
     /// A soft pool of light behind the name, fading into the page instead of ending in a line.
