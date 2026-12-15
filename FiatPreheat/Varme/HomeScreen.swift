@@ -57,6 +57,8 @@ struct HomeScreen: View {
                 // Opened up there is no top inset, so the home bar's full inset left twice the gap at the
                 // bottom. Keep only enough to clear the bar.
                 .padding(.bottom, wide ? -max(0, geo.safeAreaInsets.bottom - 14) : 0)
+                // The Duo puts its status bar at the side, so nothing keeps the header off the top edge.
+                .padding(.top, geo.safeAreaInsets.top < 10 ? 12 : 0)
                 .offset(y: refreshing ? 64 : pull)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: refreshing)
                 .contentShape(Rectangle())
@@ -639,7 +641,7 @@ struct HomeScreen: View {
                 }
             }
             .padding(.horizontal, 18)
-            .modifier(CompactHeight(regular: 48, compact: 44))
+            .modifier(CompactHeight(regular: 60, compact: 52))
             .glassCapsule(tint: nil)
             .contentShape(Capsule())
         }
