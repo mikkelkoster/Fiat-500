@@ -9,6 +9,7 @@ struct HomeScreen: View {
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
     @State private var staleInfo = false
+    @State private var packageInfo = false
     @State private var confirmLowClimate = false
     /// Ticks while charging, so the estimated % moves on its own.
     @State private var clock = Date()
@@ -206,6 +207,9 @@ struct HomeScreen: View {
         if let since = reportDays, !TripTracker.shared.isActive {
             // An estimate from a month-old charge would be wrong, so the warning takes its place.
             staleCard(since: since).padding(.horizontal, V.gutter)
+        } else if model.availability(of: .lock) == .needsSubscription || model.availability(of: .preconditionOn) == .needsSubscription {
+            // Grey buttons with no reason read as a broken app; name the brand's package instead.
+            packageCard.padding(.horizontal, V.gutter)
         } else if trip, showsTrip { tripPill.padding(.horizontal, V.gutter) }
         HStack(spacing: 10) {
             // Under way the car's own controls run the cabin; the arrival card has the room.
@@ -313,6 +317,33 @@ struct HomeScreen: View {
             : reported.formatted(.dateTime.day().month(.abbreviated))
     }
 
+    private var packageCard: some View {
+        let brand = model.account?.brand ?? .fiat
+        return Button { packageInfo = true } label: {
+            HStack(spacing: 12) {
+                PhIcon(name: "lock", size: 20).foregroundStyle(V.amber)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Controls need \(brand.remotePackageName)")
+                        .font(V.sora(15, .semibold)).foregroundStyle(V.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(brand.name)'s plan, not Klar's · Why?").font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                PhIcon(name: "caret-right", size: 16).foregroundStyle(V.textMuted)
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 56)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(V.activeFill(V.amber)))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(V.amber, lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .alert("\(brand.name) hasn't switched on remote control", isPresented: $packageInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Battery and range work without it. Climate, locking, lights and finding the car need \(brand.remotePackageName), which you buy from \(brand.name) in their app. Klar can't switch it on for you, and Klar's own subscription doesn't replace it.\n\n\(brand.remotePackageHelp ?? "")\n\nAdded it? Pull down to refresh.")
+        }
+    }
+
     private func staleCard(since: String) -> some View {
         Button { staleInfo = true } label: {
             HStack(spacing: 12) {
@@ -336,7 +367,7 @@ struct HomeScreen: View {
         .alert("The car isn't reporting", isPresented: $staleInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Klar shows what the car last sent to the car brand, and your car hasn't sent anything since \(since).\n\nThe usual reason is that the remote-services subscription (My Remote or Uconnect Services) has run out. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.")
+            Text("Klar shows what the car last sent to the car brand, and your car hasn't sent anything since \(since).\n\nThe usual reason is that the brand's remote-control subscription has run out: My Remote, Connect PLUS on newer Fiats, or Uconnect Services. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.")
         }
     }
 

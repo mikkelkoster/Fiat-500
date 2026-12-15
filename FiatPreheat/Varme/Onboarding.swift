@@ -198,6 +198,12 @@ struct OnboardingFlow: View {
             .padding(.horizontal, 16)
             .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.surface))
             .overlay(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).strokeBorder(V.raised, lineWidth: 1))
+            if let help = brand.remotePackageHelp {
+                Text(help).font(V.label).foregroundStyle(V.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
+            }
         } footer: {
             VButton(title: "Continue") { step = 5 }
             Text("Added it? Pull down on the home screen to refresh.")

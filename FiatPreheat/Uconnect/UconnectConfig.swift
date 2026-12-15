@@ -46,8 +46,20 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
     /// What the brand calls the paid package that unlocks remote commands.
     var remotePackageName: String {
         switch self {
-        case .fiat, .alfaRomeo, .jeep, .maserati, .abarth, .lancia: "My Remote"
+        // Newer Fiats sell remote control inside Connect PLUS; there is no My Remote to find.
+        case .fiat, .abarth: "My Remote / Connect PLUS"
+        case .alfaRomeo, .jeep, .maserati, .lancia: "My Remote"
         case .chrysler, .dodge, .ram: "Uconnect Services"
+        }
+    }
+
+    /// Which of the brand's packages is which, where the names mislead (seen in Fiat's Danish
+    /// shop, December 2026). Nil where the one name says it all.
+    var remotePackageHelp: String? {
+        switch self {
+        case .fiat, .abarth:
+            String(localized: "Older cars need My Remote. Newer ones need Connect PLUS, which includes it. Connect ONE, the free plan, and My Car show the battery but can't control the car.")
+        default: nil
         }
     }
 

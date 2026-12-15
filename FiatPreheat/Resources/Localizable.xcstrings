@@ -119,6 +119,28 @@
         }
       }
     },
+    "%@ hasn't switched on remote control": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ har ikke slået fjernstyring til"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no ha activado el control remoto"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non ha attivato il controllo remoto"
+          }
+        }
+      }
+    },
     "%@ is %@'s subscription": {
       "localizations": {
         "da": {
@@ -383,6 +405,28 @@
         }
       },
       "shouldTranslate": false
+    },
+    "%@'s plan, not Klar's · Why?": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@s pakke, ikke Klars · Hvorfor?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan de %@, no de Klar · ¿Por qué?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piano di %@, non di Klar · Perché?"
+          }
+        }
+      }
     },
     "%@'s subscription for controlling the car from your phone. Without it, Klar shows the battery and range only.": {
       "localizations": {
@@ -1243,6 +1287,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Batteria e autonomia restano gratuite. Prova il resto gratis per 14 giorni."
+          }
+        }
+      }
+    },
+    "Battery and range work without it. Climate, locking, lights and finding the car need %@, which you buy from %@ in their app. Klar can't switch it on for you, and Klar's own subscription doesn't replace it.\n\n%@\n\nAdded it? Pull down to refresh.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batteri og rækkevidde virker uden. Klima, lås, lys og find bilen kræver %@, som du køber hos %@ i deres app. Klar kan ikke slå den til for dig, og Klars eget abonnement erstatter den ikke.\n\n%@\n\nTilføjet den? Træk ned for at opdatere."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La batería y la autonomía funcionan sin él. El clima, el cierre, las luces y encontrar el coche necesitan %@, que se compra a %@ en su app. Klar no puede activarlo por ti y la suscripción de Klar no lo sustituye.\n\n%@\n\n¿Ya lo tienes? Desliza hacia abajo para actualizar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batteria e autonomia funzionano anche senza. Clima, chiusura, luci e trova auto richiedono %@, che si acquista da %@ nella sua app. Klar non può attivarlo per te e l'abbonamento di Klar non lo sostituisce.\n\n%@\n\nAttivato? Trascina in basso per aggiornare."
           }
         }
       }
@@ -2198,6 +2264,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Continua"
+          }
+        }
+      }
+    },
+    "Controls need %@": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Styring kræver %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El control necesita %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I comandi richiedono %@"
           }
         }
       }
@@ -3968,7 +4056,30 @@
         }
       }
     },
+    "Klar shows what the car last sent to the car brand, and your car hasn't sent anything since %@.\n\nThe usual reason is that the brand's remote-control subscription has run out: My Remote, Connect PLUS on newer Fiats, or Uconnect Services. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar viser det, bilen sidst sendte til bilmærket, og din bil har ikke sendt noget siden %@.\n\nDen sædvanlige årsag er, at mærkets fjernstyringsabonnement er udløbet: My Remote, Connect PLUS på nyere Fiat eller Uconnect Services. Tjek det i bilmærkets app eller på din konto.\n\nHvis det er aktivt, og mærkets app viser de samme gamle tal, er bilens forbindelse røget. En køretur får den ofte tilbage; hvis ikke, kan en forhandler undersøge den."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar muestra lo último que el coche envió a la marca, y tu coche no ha enviado nada desde %@.\n\nEl motivo habitual es que la suscripción de control remoto de la marca ha caducado: My Remote, Connect PLUS en los Fiat más nuevos o Uconnect Services. Compruébalo en la app o la cuenta de la marca.\n\nSi está activa y la app de la marca muestra los mismos datos antiguos, la conexión del coche se ha perdido. Conducir suele restablecerla; si no, un concesionario puede revisarla."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar mostra ciò che l'auto ha inviato per ultimo al marchio, e la tua auto non ha inviato nulla dalle %@.\n\nIl motivo più comune è che l'abbonamento per il controllo remoto è scaduto: My Remote, Connect PLUS sulle Fiat più recenti o Uconnect Services. Controllalo nell'app o nell'account del marchio.\n\nSe è attivo e l'app del marchio mostra gli stessi dati vecchi, la connessione dell'auto si è interrotta. Guidare spesso la ripristina; altrimenti può controllarla un concessionario."
+          }
+        }
+      }
+    },
     "Klar shows what the car last sent to the car brand, and your car hasn't sent anything since %@.\n\nThe usual reason is that the remote-services subscription (My Remote or Uconnect Services) has run out. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -3989,6 +4100,9 @@
           }
         }
       }
+    },
+    "Klar shows what the car last sent to the car brand, and your car hasn't sent anything since %@.\n\nThe usual reason is that the remote-services subscription (My Remote or Uconnect Services) has run out: My Remote, Connect PLUS on newer Fiats, or Uconnect Services. Check it in your car brand's app or account.\n\nIf it is active and the brand's app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a dealer can check it.": {
+      "extractionState": "stale"
     },
     "Klar signs in with the account you already use in your car brand's app.": {
       "localizations": {
@@ -5668,6 +5782,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dati vecchi · delle %@"
+          }
+        }
+      }
+    },
+    "Older cars need My Remote. Newer ones need Connect PLUS, which includes it. Connect ONE, the free plan, and My Car show the battery but can't control the car.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ældre biler skal have My Remote. Nyere skal have Connect PLUS, som indeholder den. Connect ONE, den gratis pakke, og My Car viser batteriet, men kan ikke styre bilen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los coches más antiguos necesitan My Remote. Los más nuevos, Connect PLUS, que lo incluye. Connect ONE, el plan gratuito, y My Car muestran la batería pero no controlan el coche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le auto più vecchie richiedono My Remote. Le più nuove Connect PLUS, che lo include. Connect ONE, il piano gratuito, e My Car mostrano la batteria ma non comandano l'auto."
           }
         }
       }
@@ -7598,7 +7734,30 @@
         }
       }
     },
+    "The car brand says this car's subscription doesn't include that. It needs the brand's paid remote-control plan: My Remote, or Connect PLUS on newer Fiats (the free Connect ONE doesn't include it), or Uconnect Services in North America.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilmærket siger, at bilens abonnement ikke dækker det. Det kræver mærkets betalte fjernstyringspakke: My Remote, eller Connect PLUS på nyere Fiat (den gratis Connect ONE dækker det ikke), eller Uconnect Services i Nordamerika."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La marca dice que la suscripción de este coche no lo incluye. Necesita el plan de control remoto de pago de la marca: My Remote, o Connect PLUS en los Fiat más nuevos (el Connect ONE gratuito no lo incluye), o Uconnect Services en Norteamérica."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il marchio dice che l'abbonamento di quest'auto non lo include. Serve il piano a pagamento per il controllo remoto: My Remote, o Connect PLUS sulle Fiat più recenti (il Connect ONE gratuito non lo include), o Uconnect Services in Nord America."
+          }
+        }
+      }
+    },
     "The car brand says this car's subscription doesn't include that. It needs the brand's remote-services plan (My Remote or Uconnect Services).": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -9362,7 +9521,30 @@
         }
       }
     },
+    "You still need your car brand's own paid plan (My Remote, Connect PLUS on newer Fiats, or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights, the boot and trips in CarPlay. Battery, range and location stay free.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du skal stadig have bilmærkets egen betalte pakke (My Remote, Connect PLUS på nyere Fiat eller Uconnect Services). Klars abonnement låser op for klima, tidsplaner, lås, lys, bagagerum og ture i CarPlay. Batteri, rækkevidde og placering er stadig gratis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigues necesitando el plan de pago de tu marca (My Remote, Connect PLUS en los Fiat más nuevos o Uconnect Services). La suscripción de Klar desbloquea el clima, los horarios, el cierre, las luces, el maletero y los viajes en CarPlay. La batería, la autonomía y la ubicación siguen siendo gratis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serve comunque il piano a pagamento del marchio (My Remote, Connect PLUS sulle Fiat più recenti o Uconnect Services). L'abbonamento di Klar sblocca clima, programmi, chiusura, luci, bagagliaio e viaggi in CarPlay. Batteria, autonomia e posizione restano gratis."
+          }
+        }
+      }
+    },
     "You still need your car brand's own plan (My Remote or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights, the boot and trips in CarPlay. Battery, range and location stay free.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {

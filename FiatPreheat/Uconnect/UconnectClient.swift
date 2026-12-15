@@ -157,7 +157,7 @@ enum UconnectError: LocalizedError {
             String(localized: "Wrong email or password. Check that they work in your car brand's app.")
         case .loginFailed(let reason): String(localized: "Login failed: \(reason)")
         case .requestFailed(_, let body) where body.contains("SERVICE_NOT_SUPPORTED"):
-            String(localized: "The car brand says this car's subscription doesn't include that. It needs the brand's remote-services plan (My Remote or Uconnect Services).")
+            String(localized: "The car brand says this car's subscription doesn't include that. It needs the brand's paid remote-control plan: My Remote, or Connect PLUS on newer Fiats (the free Connect ONE doesn't include it), or Uconnect Services in North America.")
         case .requestFailed(let code, let body): String(localized: "Server returned \(code). \(String(body.prefix(200)))")
         case .commandRejected(let reason): String(localized: "The car rejected the command: \(reason)")
         case .unexpectedResponse(let detail): String(localized: "Unexpected response: \(String(detail.prefix(200)))")
