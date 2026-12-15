@@ -1,0 +1,491 @@
+warning: 'fiat-500': found 323 file(s) which are unhandled; explicitly declare them as resources or exclude from the target
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3/5-find.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/MainActivity.kt
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/l10n/app1.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/data/KeystoreAccountStore.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/CarController.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/Demo.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v9-da.png
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatchComplications/ComplicationAssets.xcassets
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/assets/licenses/Sora-LICENSE.txt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/overview-6.3.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ic_launcher_monochrome.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/listing.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9/4-schedule.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Support/WatchLink.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Sora.ttf
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/Onboarding.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/Tools/car-renders/place.py
+    /Users/runner/work/Fiat-500/Fiat-500/docs/android/PORTING.md
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_check.xml
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/Localizable.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/KlarMap.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_caret_right.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_gear.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/02-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheatTests/FiatPreheatTests.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/billing/PlayBilling.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_map_pin.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/FindCarSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_road.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/docs/android/API.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/KlarApplication.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-trips.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values/colors.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/TripLearning.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Routing.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Geist-SemiBold.ttf
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/font/sora.ttf
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatchComplications/Localizable.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/docs/android/strings.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/resources.properties
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/l10n-sync.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/Klar-trip-recording.mp4
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Scheduling/PreheatSchedule.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_flame.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/duo/4-tur-i-gang.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/unlock-family-sharing.diff
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Geist-LICENSE.txt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-climate-arrival-da.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/ScheduleSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/duo/5-tur-paa-kort.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Sora-LICENSE.txt
+    /Users/runner/work/Fiat-500/Fiat-500/Klar.storekit
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/Unlock.kt
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWidgets/VarmeWidgets.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/Controls.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/ScheduleSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/App/CarModel.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_car.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v8-en-eur.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/CarState.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_caret_up.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_thermometer.xml
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/App/TripTracker.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/VarmeComponents.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/UconnectClient.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/07-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-climate-arrival-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-settings-2.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-trip-under-way.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-where-to-estimate.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-where-to.png
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/l10n-set.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/faq-family-sharing.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9/5-find.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/watch/preheating.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/background/Notifications.kt
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWidgets/Info.plist
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Scheduling/ScheduleCoordinator.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable-nodpi/intro_covered.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_minus.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-da.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/SettingsSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_sun.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradlew
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/data/AndroidKlarStrings.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/duo/2-aaben.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step3-schedule.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/03-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_wheel.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-launcher.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/Components.kt
+    /Users/runner/work/Fiat-500/Fiat-500/cli-build.log
+    /Users/runner/work/Fiat-500/Fiat-500/docs/android/svg2vd.py
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/background/Background.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v3-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/test/kotlin/dk/koster/klar/core/CarDataTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/CarHero.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3/1-home.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradle/libs.versions.toml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/HomeCards.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/background/TripService.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_wind.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/Theme.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/ScheduleTimingTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/build.gradle.kts
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/Schedules.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Http.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/02-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWidgets/Localizable.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v2-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Support/Keychain.swift
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/WatchAssets.xcassets
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/UnlockTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/l10n/app3.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/duo/3-rute.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/privacy-answers.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/03-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatchComplications/VarmeWatchComplications.entitlements
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/App/Unlock.swift
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/VarmeWatchApp.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values-es/strings.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/muse-svar-prompt.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/watch-overview.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Intents/PreheatIntents.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradle.properties
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/review-reply-2.5.4.md
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/OnboardingScreen.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/TripTrackerTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Geist-Medium.ttf
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/biler-analyse-og-muse-brief.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/muse-prompt.md
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/SettingsSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradle/wrapper/gradle-wrapper.properties
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v4-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatchComplications/VarmeComplications.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/overview.png
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatchComplications/Info.plist
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/proguard-rules.pro
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values-it/strings.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/subscription-review-paywall.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-settings.png
+    /Users/runner/work/Fiat-500/Fiat-500/docs/android/RELEASE.md
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/CarAlerts.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/06-WorksWith.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/test/kotlin/dk/koster/klar/core/TripsTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_battery.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/ScheduleSyncTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Localizable.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/l10n/app2.py
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3/3-range.png
+    /Users/runner/work/Fiat-500/Fiat-500/docs/privacy.html
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step3-paywall.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9/2-heating.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/CarAlertsTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheatTests/CarDataTests.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Fonts/Geist-Regular.ttf
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9/1-home.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/data/SharedPrefsSettings.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_arrows_clockwise.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/build.gradle.kts
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Serializers.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values/themes.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/home.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/forum-posts.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/07-WhatItCosts.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/Assets.xcassets
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/KlarStrings.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step3-paywall-not-available.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_plus.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values/strings.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/values-da/strings.xml
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/AppShortcuts.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/Info.plist
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9/3-range.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step3-home.png
+    /Users/runner/work/Fiat-500/Fiat-500/scripts/build-and-capture.sh
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3/2-climate.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3/4-schedule.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/06-WorksWith.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Design/Components.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/Gauge.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_x.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_lock.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-home-package.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/model/CarControllerTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/HomeScreen.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/05-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_pencil_simple.xml
+    /Users/runner/work/Fiat-500/Fiat-500/Shared/ColorHex.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/build.gradle.kts
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/UconnectConfig.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/07-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/docs/index.html
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/Theme.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Weather.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v6-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/AndroidManifest.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v9-en-eur.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ic_notification.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/05-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/weatherkit-attribution.mp4
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/04-Find.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Support/Varme.entitlements
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ic_launcher_background.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step3-notification.png
+    /Users/runner/work/Fiat-500/Fiat-500/project.yml
+    /Users/runner/work/Fiat-500/Fiat-500/README.md
+    /Users/runner/work/Fiat-500/Fiat-500/Shared/VarmeShared.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/review-notes.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/watch/home.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v7-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/UnlockSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/WhereToSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_boot.xml
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWidgets/VarmeWidgets.entitlements
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/CarData.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/TripsSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/welcome.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_gas_pump.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_lightning.xml
+    /Users/runner/work/Fiat-500/Fiat-500/Tools/car-renders/lift.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_lock_open.xml
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/SigV4.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v5/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/abonnement-1.3.patch
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/App/FiatPreheatApp.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/App/Demo.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/TripTracker.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/WatchHome.swift
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Scheduling/CarAlerts.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/settings.gradle.kts
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/08-Private.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/test/kotlin/dk/koster/klar/core/ScheduleTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v4/01-Climate.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/CarViewModel.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Json.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/duo/1-lukket.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/06-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/model/Ports.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/PreheatSchedule.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Models.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v4/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Design/Tokens.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/step4-home-trip-pill.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/find-car.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/listing-da-es-it.md
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v9-en-usd.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/Texts.kt
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Resources/InfoPlist.xcstrings
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/TripsSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v7-da.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_caret_down.xml
+    /Users/runner/work/Fiat-500/Fiat-500/Tools/icon/klar_icon.py
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/UnlockSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v8-en-usd.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v2/05-Everywhere.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/HomeScreen.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v5-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-v9-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/test/kotlin/dk/koster/klar/core/UconnectClientTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_navigation_arrow.xml
+    /Users/runner/work/Fiat-500/Fiat-500/VarmeWatch/VarmeWatch.entitlements
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_clock.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/03-Schedule.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/screenshots/sign-in.png
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v5/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradle/wrapper/gradle-wrapper.jar
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/FindCarSheet.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ic_launcher_foreground.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v3/04-Battery.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Support/Info.plist
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/test/kotlin/dk/koster/klar/core/SigV4Test.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/gradlew.bat
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/res/drawable/ph_arrow_up_right.xml
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.9-v3/02-Arrival.jpg
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/test/java/dk/koster/klar/data/AccountRecordTest.kt
+    /Users/runner/work/Fiat-500/Fiat-500/android/core/src/main/kotlin/dk/koster/klar/core/Trips.kt
+    /Users/runner/work/Fiat-500/Fiat-500/docs/support.html
+    /Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Varme/HomeMap.swift
+    /Users/runner/work/Fiat-500/Fiat-500/android/app/src/main/java/dk/koster/klar/ui/WhereToSheet.kt
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/social/facebook-subscription-en.png
+    /Users/runner/work/Fiat-500/Fiat-500/Shared/OpenVarmeIntent.swift
+    /Users/runner/work/Fiat-500/Fiat-500/AppStore/screenshots/6.3-v2/04-Find.jpg
+Building for debugging...
+[0/6] Write fiat-cli-entitlement.plist
+[0/6] Write sources
+[2/6] Write swift-version-7974D3F7F03D5E95.txt
+error: emit-module command failed with exit code 1 (use -v to see invocation)
+[4/11] Emitting module fiat_cli
+/Users/runner/work/Fiat-500/Fiat-500/Tools/fiat-cli/main.swift:78:37: error: value of type 'UconnectClient' has no member 'carSchedules'
+ 76 |     if command == "schedules" {
+ 77 |         step("Reading the car's own schedules")
+ 78 |         let json = try await client.carSchedules(vin: vin)
+    |                                     `- error: value of type 'UconnectClient' has no member 'carSchedules'
+ 79 |         let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
+ 80 |         print(String(decoding: data, as: UTF8.self))
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:278:39: error: cannot find type 'PreheatSchedule' in scope
+276 |                                                        ("thursday", 5), ("friday", 6), ("saturday", 7)]
+277 | 
+278 |     static func climate(for schedule: PreheatSchedule, like old: [String: Any], calendar: Calendar = .current) -> [String: Any] {
+    |                                       `- error: cannot find type 'PreheatSchedule' in scope
+279 |         var slot = old
+280 |         slot["scheduleType"] = "CLIMATE"
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:351:47: error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+    |                                               `- error: cannot find type 'PreheatSchedule' in scope
+352 |         let isOn = { (i: Int) in (read[i]["enableScheduleType"] as? Bool) == true }
+353 |         var mapping = old.filter { id, slot in active.contains { $0.id == id } && slot < read.count }
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:348:60: error: cannot find type 'PreheatSchedule' in scope
+346 |     /// - Klar only takes slots that are off or its own, and clears every slot it owns that no
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+    |                                                            `- error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:349:36: error: cannot find type 'PreheatSchedule' in scope
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+    |                                    `- error: cannot find type 'PreheatSchedule' in scope
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+[5/11] Compiling fiat_cli CarData.swift
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:278:39: error: cannot find type 'PreheatSchedule' in scope
+276 |                                                        ("thursday", 5), ("friday", 6), ("saturday", 7)]
+277 | 
+278 |     static func climate(for schedule: PreheatSchedule, like old: [String: Any], calendar: Calendar = .current) -> [String: Any] {
+    |                                       `- error: cannot find type 'PreheatSchedule' in scope
+279 |         var slot = old
+280 |         slot["scheduleType"] = "CLIMATE"
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:351:47: error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+    |                                               `- error: cannot find type 'PreheatSchedule' in scope
+352 |         let isOn = { (i: Int) in (read[i]["enableScheduleType"] as? Bool) == true }
+353 |         var mapping = old.filter { id, slot in active.contains { $0.id == id } && slot < read.count }
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:348:60: error: cannot find type 'PreheatSchedule' in scope
+346 |     /// - Klar only takes slots that are off or its own, and clears every slot it owns that no
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+    |                                                            `- error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:349:36: error: cannot find type 'PreheatSchedule' in scope
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+    |                                    `- error: cannot find type 'PreheatSchedule' in scope
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:288:33: error: generic parameter 'Value' could not be inferred
+286 |         if old["chargeToFull"] != nil { slot["chargeToFull"] = false }
+287 |         let weekdays = schedule.carWeekdays(calendar: calendar)
+288 |         slot["scheduledDays"] = Dictionary(uniqueKeysWithValues: days.map { ($0.key, weekdays.contains($0.weekday)) })
+    |                                 |- error: generic parameter 'Value' could not be inferred
+    |                                 `- note: explicitly specify the generic arguments to fix this issue
+289 |         return slot
+290 |     }
+[6/11] Compiling fiat_cli SigV4.swift
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:278:39: error: cannot find type 'PreheatSchedule' in scope
+276 |                                                        ("thursday", 5), ("friday", 6), ("saturday", 7)]
+277 | 
+278 |     static func climate(for schedule: PreheatSchedule, like old: [String: Any], calendar: Calendar = .current) -> [String: Any] {
+    |                                       `- error: cannot find type 'PreheatSchedule' in scope
+279 |         var slot = old
+280 |         slot["scheduleType"] = "CLIMATE"
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:351:47: error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+    |                                               `- error: cannot find type 'PreheatSchedule' in scope
+352 |         let isOn = { (i: Int) in (read[i]["enableScheduleType"] as? Bool) == true }
+353 |         var mapping = old.filter { id, slot in active.contains { $0.id == id } && slot < read.count }
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:348:60: error: cannot find type 'PreheatSchedule' in scope
+346 |     /// - Klar only takes slots that are off or its own, and clears every slot it owns that no
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+    |                                                            `- error: cannot find type 'PreheatSchedule' in scope
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+350 |                      calendar: Calendar = .current)
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:349:36: error: cannot find type 'PreheatSchedule' in scope
+347 |     ///   schedule needs any more. `releasing` is those it is clearing that the car still shows on.
+348 |     static func plan(slots read: [[String: Any]], active: [PreheatSchedule],
+349 |                      mapping old: [PreheatSchedule.ID: Int], owned: Set<Int>,
+    |                                    `- error: cannot find type 'PreheatSchedule' in scope
+350 |                      calendar: Calendar = .current)
+351 |         -> (slots: [[String: Any]], mapping: [PreheatSchedule.ID: Int], releasing: Set<Int>) {
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/CarData.swift:288:33: error: generic parameter 'Value' could not be inferred
+286 |         if old["chargeToFull"] != nil { slot["chargeToFull"] = false }
+287 |         let weekdays = schedule.carWeekdays(calendar: calendar)
+288 |         slot["scheduledDays"] = Dictionary(uniqueKeysWithValues: days.map { ($0.key, weekdays.contains($0.weekday)) })
+    |                                 |- error: generic parameter 'Value' could not be inferred
+    |                                 `- note: explicitly specify the generic arguments to fix this issue
+289 |         return slot
+290 |     }
+[7/11] Compiling fiat_cli UconnectClient.swift
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/UconnectClient.swift:469:17: error: cannot find 'KlarLog' in scope
+467 |             let raw = (json["status"] ?? json["responseStatus"]) as? String
+468 |             if let result = Self.parseResult(raw) {
+469 |                 KlarLog.add("command \(correlationId.prefix(8)): \(raw ?? "?")")
+    |                 `- error: cannot find 'KlarLog' in scope
+470 |                 return result
+471 |             }
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/UconnectClient.swift:483:9: error: cannot find 'KlarLog' in scope
+481 |         let status = data?["status"] as? String
+482 |         // The feed says why, e.g. a car that won't heat on a low battery; keep it for support.
+483 |         KlarLog.add("command \(correlationId.prefix(8)) feed: \(status ?? "?") \(String(describing: data?["notification"] ?? data?["title"] ?? "").prefix(120))")
+    |         `- error: cannot find 'KlarLog' in scope
+484 |         return Self.parseResult(status) ?? .failed
+485 |     }
+[8/11] Compiling fiat_cli UconnectConfig.swift
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/UconnectClient.swift:469:17: error: cannot find 'KlarLog' in scope
+467 |             let raw = (json["status"] ?? json["responseStatus"]) as? String
+468 |             if let result = Self.parseResult(raw) {
+469 |                 KlarLog.add("command \(correlationId.prefix(8)): \(raw ?? "?")")
+    |                 `- error: cannot find 'KlarLog' in scope
+470 |                 return result
+471 |             }
+
+/Users/runner/work/Fiat-500/Fiat-500/FiatPreheat/Uconnect/UconnectClient.swift:483:9: error: cannot find 'KlarLog' in scope
+481 |         let status = data?["status"] as? String
+482 |         // The feed says why, e.g. a car that won't heat on a low battery; keep it for support.
+483 |         KlarLog.add("command \(correlationId.prefix(8)) feed: \(status ?? "?") \(String(describing: data?["notification"] ?? data?["title"] ?? "").prefix(120))")
+    |         `- error: cannot find 'KlarLog' in scope
+484 |         return Self.parseResult(status) ?? .failed
+485 |     }
+[9/12] Compiling fiat_cli main.swift
+/Users/runner/work/Fiat-500/Fiat-500/Tools/fiat-cli/main.swift:78:37: error: value of type 'UconnectClient' has no member 'carSchedules'
+ 76 |     if command == "schedules" {
+ 77 |         step("Reading the car's own schedules")
+ 78 |         let json = try await client.carSchedules(vin: vin)
+    |                                     `- error: value of type 'UconnectClient' has no member 'carSchedules'
+ 79 |         let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
+ 80 |         print(String(decoding: data, as: UTF8.self))
