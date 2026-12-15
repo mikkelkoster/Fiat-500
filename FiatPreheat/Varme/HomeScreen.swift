@@ -25,15 +25,8 @@ struct HomeScreen: View {
     /// The light behind the name reaches a little further down than the header itself.
     private static let lightHeight: CGFloat = 196
 
-    /// Everything but the gauge: the header, the facts row and the weather credit, Where to,
-    /// Climate, the action row, the slider, the gaps and a little air above the home indicator.
-    private static let aroundGauge: CGFloat = heroHeight + 22 + 16 + 48 + 60 + 78 + 60 + V.cardGap * 7 + 8
-
-    /// The gauge grows into the room the screen has, up to 60 % larger; smaller iPhones get it
-    /// a little smaller than natural rather than pushing the slider off the screen.
-    private static func gaugeScale(screenHeight: CGFloat) -> CGFloat {
-        min(1.6, max(0.6, (screenHeight - aroundGauge - 16) / (gaugeHeight + 5)))
-    }
+    /// On a short screen (an iPhone Duo's outer screen, or opened up) the header gives up the air under the name.
+    private static let compactHeroHeight: CGFloat = 108
 
     /// How far to pull before letting go refreshes.
     private let pullThreshold: CGFloat = 64
@@ -45,15 +38,18 @@ struct HomeScreen: View {
             CarHero.light
                 .frame(height: Self.lightHeight)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .ignoresSafeArea(edges: .top)
+                // Under the status bar too, wherever it is (at the side, on an iPhone Duo).
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
             // The page only moves when pulled down to refresh.
             GeometryReader { geo in
                 // The page fits the screen, so it normally doesn't scroll; where it can't fit, it scrolls.
-                let scale = Self.gaugeScale(screenHeight: geo.size.height)
+                // A wide screen (an iPhone Duo opened up) puts the gauge beside the controls.
+                let wide = geo.size.width > 640 && geo.size.width > geo.size.height * 1.2
+                let heroHeight = geo.size.height < 720 ? Self.compactHeroHeight : Self.heroHeight
                 ViewThatFits(in: .vertical) {
-                    page(scale: scale)
-                    ScrollView { page(scale: scale) }.scrollIndicators(.hidden)
+                    page(wide: wide, heroHeight: heroHeight)
+                    ScrollView { page(wide: wide, heroHeight: heroHeight) }.scrollIndicators(.hidden)
                 }
                 .offset(y: refreshing ? 64 : pull)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.35), value: refreshing)
@@ -139,64 +135,110 @@ struct HomeScreen: View {
 
     // MARK: Pieces
 
-    /// The page itself. On a short screen (an iPhone Duo's outer screen, landscape on its inner one)
-    /// it scrolls instead, so the slider at the bottom is never cut off.
-    private func page(scale: CGFloat) -> some View {
-        VStack(spacing: V.cardGap) {
-            hero
-            Spacer(minLength: 0)
-            // No picture of the car: the gauge is the hero, with the facts under it.
-            gauges.scaleEffect(scale).frame(height: Self.gaugeHeight * scale)
-                // A day-old report isn't how the car is now: the numbers step back.
-                .opacity(reportDays != nil ? 0.45 : 1)
-            VStack(spacing: 2) {
-                factsRow
-                weatherCredit
-            }
-            .padding(.top, 4)
-            Spacer(minLength: 0)
-            if let since = reportDays, !TripTracker.shared.isActive {
-                // An estimate from a month-old charge would be wrong, so the warning takes its place.
-                staleCard(since: since).padding(.horizontal, V.gutter)
-            } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
-            HStack(spacing: 10) {
-                // Under way the car's own controls run the cabin; the arrival card has the room.
-                if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
-                if canChargeNow, !driving { chargeButton.transition(.scale.combined(with: .opacity)) }
-            }
-            .animation(.easeOut(duration: 0.25), value: canChargeNow)
-            .animation(.easeOut(duration: 0.25), value: driving)
-            .onChange(of: driving, initial: true) { _, now in if now { model.preheatEndedByDriving() } }
-            .padding(.horizontal, V.gutter)
-            actionTiles.padding(.horizontal, V.gutter)
-            Group {
-                if driving {
-                    // Under way: no locking from the road, and the last report says nothing about now.
-                    DrivingBar().transition(.blurReplace)
-                } else {
-                    // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
-                    UnlockSlider(locked: model.lockKnown ? model.status?.isLocked : nil,
-                                 checking: model.wakeState == .waking,
-                                 pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
-                                 busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
-                        // The full slide is the confirmation; no question on top of it.
-                        pro { Task { await model.perform(unlock ? .unlock : .lock) } }
+    /// The page itself: one column, or on a wide screen the gauge on the left and the controls on
+    /// the right. Where even that can't fit, it scrolls, so the slider is never cut off.
+    @ViewBuilder
+    private func page(wide: Bool, heroHeight: CGFloat) -> some View {
+        if wide {
+            VStack(spacing: 0) {
+                hero(height: heroHeight)
+                HStack(alignment: .bottom, spacing: 0) {
+                    VStack(spacing: V.cardGap) {
+                        gaugeArea
+                        facts
                     }
-                    .transition(.blurReplace)
+                    .frame(maxWidth: .infinity)
+                    VStack(spacing: V.cardGap) {
+                        Spacer(minLength: 0)
+                        controls
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .animation(.easeOut(duration: 0.3), value: driving)
-            .padding(.horizontal, V.gutter)
+            .padding(.bottom, 8)
+        } else {
+            VStack(spacing: V.cardGap) {
+                hero(height: heroHeight)
+                gaugeArea
+                facts
+                Spacer(minLength: 0)
+                controls
+            }
             .padding(.bottom, 8)
         }
     }
 
-    private var hero: some View {
+    /// The gauge takes the room the rest of the page leaves it, from 60 % of its natural size up
+    /// to 60 % over it, with a little air around it.
+    private var gaugeArea: some View {
+        Color.clear
+            .frame(minHeight: Self.gaugeHeight * 0.6, maxHeight: Self.gaugeHeight * 1.9)
+            .overlay {
+                GeometryReader { g in
+                    let scale = min(1.6, max(0.6, g.size.height * 0.85 / Self.gaugeHeight))
+                    // Laid out narrower, so it is no wider than its room once scaled up.
+                    gauges.frame(width: g.size.width / scale)
+                        .scaleEffect(scale)
+                        .frame(width: g.size.width, height: g.size.height)
+                }
+            }
+            .layoutPriority(1)
+            // A day-old report isn't how the car is now: the numbers step back.
+            .opacity(reportDays != nil ? 0.45 : 1)
+    }
+
+    /// The temperature and distance under the gauge.
+    private var facts: some View {
+        VStack(spacing: 2) {
+            factsRow
+            weatherCredit
+        }
+        .padding(.top, 4)
+    }
+
+    /// The buttons and the lock slider.
+    @ViewBuilder
+    private var controls: some View {
+        if let since = reportDays, !TripTracker.shared.isActive {
+            // An estimate from a month-old charge would be wrong, so the warning takes its place.
+            staleCard(since: since).padding(.horizontal, V.gutter)
+        } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
+        HStack(spacing: 10) {
+            // Under way the car's own controls run the cabin; the arrival card has the room.
+            if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
+            if canChargeNow, !driving { chargeButton.transition(.scale.combined(with: .opacity)) }
+        }
+        .animation(.easeOut(duration: 0.25), value: canChargeNow)
+        .animation(.easeOut(duration: 0.25), value: driving)
+        .onChange(of: driving, initial: true) { _, now in if now { model.preheatEndedByDriving() } }
+        .padding(.horizontal, V.gutter)
+        actionTiles.padding(.horizontal, V.gutter)
+        Group {
+            if driving {
+                // Under way: no locking from the road, and the last report says nothing about now.
+                DrivingBar().transition(.blurReplace)
+            } else {
+                // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
+                UnlockSlider(locked: model.lockKnown ? model.status?.isLocked : nil,
+                             checking: model.wakeState == .waking,
+                             pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
+                             busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
+                    // The full slide is the confirmation; no question on top of it.
+                    pro { Task { await model.perform(unlock ? .unlock : .lock) } }
+                }
+                .transition(.blurReplace)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: driving)
+        .padding(.horizontal, V.gutter)
+    }
+
+    private func hero(height: CGFloat) -> some View {
         CarHero(
             carName: model.carName,
             plate: model.plate,
             updated: updatedText,
-            height: Self.heroHeight,
+            height: height,
             onSettings: { sheet = .settings },
             cars: model.vehicles.map { v in (v.vin, v.vin == model.selectedVIN ? model.carName : (model.savedName(for: v) ?? v.nickname ?? v.model ?? String(localized: "Car"))) },
             onSwitchCar: { vin in Task { await model.switchCar(to: vin) } },
