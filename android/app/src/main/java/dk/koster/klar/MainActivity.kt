@@ -1,74 +1,69 @@
 package dk.koster.klar
 
+import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import dk.koster.klar.core.Brand
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dk.koster.klar.model.DemoOptions
+import dk.koster.klar.ui.HomeScreen
 import dk.koster.klar.ui.KlarTheme
+import dk.koster.klar.ui.OnboardingScreen
 import dk.koster.klar.ui.V
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { KlarTheme { HomePlaceholder() } }
+        // Dark only, like the iOS app: light status and navigation bar icons.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        val launch = demoOptions(intent)
+        setContent { KlarTheme { KlarApp(launch) } }
     }
-}
 
-/** Step 1 only proves the app builds on `:core`; the real home screen comes next. */
-@Composable
-fun HomePlaceholder() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(V.ground)
-            .safeDrawingPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.app_name), color = V.text, fontSize = 56.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            stringResource(R.string.tagline).uppercase(),
-            color = V.textMuted,
-            fontSize = 12.sp,
-            letterSpacing = 3.sp,
-        )
-        Spacer(Modifier.height(32.dp))
-        Text(
-            Brand.entries.joinToString(" · ") { it.displayName },
-            color = V.textFaint,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(V.surface, RoundedCornerShape(V.radiusCard))
-                .padding(20.dp),
+    /**
+     * The iOS demo launch arguments as intent extras, for emulator runs and screenshots, e.g.
+     * `--ez preheatDemo true --es demoScreen find`. `demoScreen signin` opens the sign-in step
+     * without the sample car.
+     */
+    private fun demoOptions(intent: Intent?): DemoOptions? {
+        val extras = intent?.extras ?: return null
+        val screen = extras.getString("demoScreen") ?: "home"
+        if (!extras.getBoolean("preheatDemo") && screen != "signin") return null
+        return DemoOptions(
+            launched = screen != "signin",
+            screen = screen,
+            soc = extras.getString("demoSoc")?.toDoubleOrNull(),
+            range = extras.getString("demoRange")?.toDoubleOrNull(),
+            unplugged = extras.getBoolean("demoUnplugged"),
+            unlocked = extras.getBoolean("demoUnlocked"),
+            lockUnknown = extras.getString("demoLock") == "unknown",
+            loading = extras.getBoolean("demoLoading"),
+            fuel = extras.getString("demoFuel")?.toDoubleOrNull(),
+            name = extras.getString("demoName"),
+            reportAgeHours = extras.getString("demoReportAge")?.toDoubleOrNull() ?: 0.0,
         )
     }
 }
 
-@Preview
 @Composable
-private fun HomePlaceholderPreview() {
-    KlarTheme { HomePlaceholder() }
+fun KlarApp(launch: DemoOptions?, model: CarViewModel = viewModel()) {
+    model.start(launch?.takeIf { it.launched })
+    val state by model.controller.state.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(V.ground)) {
+        when {
+            !state.loaded -> Unit
+            !state.hasAccount -> OnboardingScreen(model.controller, initialStep = if (launch?.screen == "signin") 2 else 0)
+            else -> HomeScreen(model.controller, state, initialSheet = launch?.screen)
+        }
+    }
 }

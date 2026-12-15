@@ -4,7 +4,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dk.koster.klar.R
 
 /**
  * The Varme design system's tokens, from FiatPreheat/Varme/Theme.swift.
@@ -29,6 +37,36 @@ object V {
 
     val radiusCard = 24.dp
     val radiusSheet = 32.dp
+    val gutter = 20.dp
+    val cardGap = 12.dp
+    val buttonHeight = 60.dp
+
+    /** An active fill: the state colour at 12 % behind a border of the full colour. */
+    fun activeFill(state: Color) = state.copy(alpha = 0.12f)
+
+    /** Battery bands: green from 40 %, amber from 15 %, red below. */
+    fun batteryColor(soc: Double?): Color = when {
+        soc == null -> textMuted
+        soc >= 40 -> positive
+        soc >= 15 -> amber
+        else -> danger
+    }
+
+    // Type: Sora, one variable font file; each weight is an instance of its wght axis.
+    private val soraWeights = listOf(FontWeight.Thin, FontWeight.ExtraLight, FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
+    val soraFamily = FontFamily(
+        soraWeights.map { w -> Font(R.font.sora, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight))) },
+    )
+
+    fun sora(size: TextUnit, weight: FontWeight = FontWeight.Normal, tracking: TextUnit = TextUnit.Unspecified) =
+        TextStyle(fontFamily = soraFamily, fontSize = size, fontWeight = weight, letterSpacing = tracking)
+
+    val title = sora(26.sp, FontWeight.Light)
+    val button = sora(17.sp, FontWeight.SemiBold)
+    val body = sora(15.sp)
+    val label = sora(13.sp)
+    /** Eyebrows: 12 sp, 3 sp tracking, upper case, muted. */
+    val eyebrow = sora(12.sp, tracking = 3.sp)
 }
 
 private val scheme = darkColorScheme(

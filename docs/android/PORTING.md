@@ -45,5 +45,9 @@ Line counts as of Dec 2026. "Port" = rewrite in Kotlin with the same behaviour (
 1. Kotlin module: config, SigV4 (with the same test vectors), client, parsing, slot planning.
    Verify against a real account from a command-line runner before any UI.
 2. Minimal app: sign-in, home (battery, range, lock), climate, lock/unlock, find.
+   Done: `model/CarController` (port of CarModel, unit-tested with a fake client), Keystore
+   AES-GCM + DataStore account store, sample car, Compose UI (screenshots in android/screenshots).
+   Left as TODOs: map tiles (Find shows coordinates + Open in Google Maps), wakeQuietly,
+   stale/package cards, schedule tile, weather, the paid gate on Unlock (step 3).
 3. Schedules (car timers), alerts, trial + Play Billing.
 4. Widgets, trips, arrival estimate; later Wear OS / Android Auto.
