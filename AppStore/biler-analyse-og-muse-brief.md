@@ -15,7 +15,7 @@ Vi har selv kun set det virke på en Fiat 500e (2022). Alt andet nedenfor er and
 | Bil | Region | Bemærkning fra rapporterne |
 |---|---|---|
 | Fiat 500e (2022-23) | EU | Virker. Vores egen testbil. |
-| Abarth 500e (2024) | EU | Virker. Logger ind med Fiat-kontoen. |
+| Abarth 500e (2024) | EU | Virker. Logger ind med Fiat-kontoen. **Bekræftet i Klar** af en italiensk kunde (Abarth 500e Turismo, dec 2026). |
 | Fiat 600e (2024) | EU | Virker. |
 | Jeep Avenger (2023) | EU | Virker, men én bruger fik ikke klima og lys til at virke. |
 | Jeep Compass 4xe (2022-23) | EU | Virker. Mangler dørlås, bagklap og klima hos en bruger. |
