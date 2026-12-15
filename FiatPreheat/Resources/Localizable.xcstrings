@@ -5849,6 +5849,7 @@
       }
     },
     "PIN not accepted": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {
@@ -5866,6 +5867,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN non accettato"
+          }
+        }
+      }
+    },
+    "PIN not accepted. Use the PIN you chose in your car brand's app.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN blev ikke accepteret. Brug den PIN, du valgte i bilmærkets app."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN no aceptado. Usa el PIN que elegiste en la app de tu marca."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN non accettato. Usa il PIN che hai scelto nell'app della tua casa automobilistica."
           }
         }
       }
@@ -7461,6 +7484,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'App Store non ha risposto. Controlla la connessione e riprova."
+          }
+        }
+      }
+    },
+    "The PIN is the one you chose in the %@ app. Make sure that app works first: if it can't reach your car, Klar can't either.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN er den, du valgte i %@-appen. Sørg for, at den app virker først: kan den ikke nå din bil, kan Klar det heller ikke."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El PIN es el que elegiste en la app de %@. Asegúrate de que esa app funcione primero: si no llega a tu coche, Klar tampoco."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il PIN è quello che hai scelto nell'app %@. Assicurati prima che quell'app funzioni: se non raggiunge la tua auto, nemmeno Klar può farlo."
           }
         }
       }
@@ -9185,6 +9230,28 @@
       "localizations": {},
       "shouldTranslate": false
     },
+    "Wrong email or password. Check that they work in your car brand's app.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forkert e-mail eller adgangskode. Tjek, at de virker i bilmærkets app."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo o contraseña incorrectos. Comprueba que funcionan en la app de tu marca."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email o password errate. Verifica che funzionino nell'app della tua casa automobilistica."
+          }
+        }
+      }
+    },
     "Yearly": {
       "localizations": {
         "da": {
@@ -9251,7 +9318,30 @@
         }
       }
     },
+    "Your login stays in this iPhone's Keychain and goes only to %@. Klar has no servers of its own.": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit login bliver i denne iPhones nøglering og sendes kun til %@. Klar har ingen egne servere."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu acceso se queda en el llavero de este iPhone y solo va a %@. Klar no tiene servidores propios."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo login resta nel portachiavi di questo iPhone e va solo a %@. Klar non ha server propri."
+          }
+        }
+      }
+    },
     "Your login stays on this iPhone and goes only to %@.": {
+      "extractionState": "stale",
       "localizations": {
         "da": {
           "stringUnit": {

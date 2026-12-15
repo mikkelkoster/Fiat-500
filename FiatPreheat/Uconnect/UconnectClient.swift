@@ -152,6 +152,9 @@ enum UconnectError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingAccount: String(localized: "Add your car brand account in Settings first.")
+        case .loginFailed(let reason) where reason.localizedCaseInsensitiveContains("invalid loginID")
+            || reason.localizedCaseInsensitiveContains("invalid password"):
+            String(localized: "Wrong email or password. Check that they work in your car brand's app.")
         case .loginFailed(let reason): String(localized: "Login failed: \(reason)")
         case .requestFailed(_, let body) where body.contains("SERVICE_NOT_SUPPORTED"):
             String(localized: "The car brand says this car's subscription doesn't include that. It needs the brand's remote-services plan (My Remote or Uconnect Services).")
@@ -600,7 +603,7 @@ actor UconnectClient {
             body: ["pin": Data(pin.utf8).base64EncodedString()]
         )
         guard let token = json["token"] as? String else {
-            throw UconnectError.commandRejected(String(localized: "PIN not accepted"))
+            throw UconnectError.commandRejected(String(localized: "PIN not accepted. Use the PIN you chose in your car brand's app."))
         }
         return token
     }

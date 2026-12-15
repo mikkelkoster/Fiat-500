@@ -157,12 +157,14 @@ struct OnboardingFlow: View {
                 FormField(placeholder: "Email", text: $email).textContentType(.username).keyboardType(.emailAddress)
                 FormField(placeholder: "Password", text: $password, secure: true).textContentType(.password)
                 FormField(placeholder: "4-digit PIN", text: $pin, secure: true).keyboardType(.numberPad)
+                Text("The PIN is the one you chose in the \(brand.name) app. Make sure that app works first: if it can't reach your car, Klar can't either.")
+                    .font(V.label).foregroundStyle(V.textMuted).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                 if let error { Text(error).font(V.label).foregroundStyle(V.danger).frame(maxWidth: .infinity, alignment: .leading) }
             }
             VButton(title: signingIn ? "Signing in…" : "Sign in") { Task { await signIn() } }
                 .disabled(signingIn || email.isEmpty || password.isEmpty || pin.count < 4)
                 .padding(.top, 4)
-            Text("Your login stays on this iPhone and goes only to \(brand.name).")
+            Text("Your login stays in this iPhone's Keychain and goes only to \(brand.name). Klar has no servers of its own.")
                 .font(V.label).foregroundStyle(V.textMuted).frame(maxWidth: .infinity, alignment: .center).multilineTextAlignment(.center)
         } footer: { EmptyView() }
     }
