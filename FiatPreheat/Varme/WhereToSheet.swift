@@ -523,6 +523,8 @@ private struct EstimateCard: View {
         let start = estimate.percent + estimate.usedPercent
         VStack(alignment: .leading, spacing: 12) {
             Text(short ? LocalizedStringKey("Not enough charge") : LocalizedStringKey("Arrive with about")).eyebrowStyle()
+            // Stretched: the number sits in the middle of the room, between the label and the details.
+            if fills { Spacer(minLength: 0) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(short ? "0" : "\(r.arrival)")
                     .font(V.sora(116, .ultraLight)).tracking(-5).foregroundStyle(color)
@@ -532,7 +534,6 @@ private struct EstimateCard: View {
                 Spacer(minLength: 0)
             }
             .padding(.vertical, -10)
-            // Stretched to the map's height: the number at the top, the details at the bottom.
             if fills { Spacer(minLength: 0) }
             ChargeBar(now: start, arrival: max(0, estimate.percent), color: color)
             HStack(alignment: .firstTextBaseline) {
