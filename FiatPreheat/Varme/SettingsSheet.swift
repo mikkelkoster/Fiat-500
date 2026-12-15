@@ -12,6 +12,8 @@ struct SettingsSheet: View {
     @State private var showTimerLab = false
     @State private var showUnlock = false
     @State private var reportState: String?
+    @State private var copiedDiagnostics = false
+    @State private var alertProblem: String?
     @State private var alerts: [CarAlerts.Kind: Bool] = Dictionary(uniqueKeysWithValues: CarAlerts.Kind.allCases.map { ($0, CarAlerts.isOn($0)) })
 
     var body: some View {
@@ -35,6 +37,23 @@ struct SettingsSheet: View {
 
                     VMenuRow(title: "Distance", options: [(false, "Kilometres"), (true, "Miles")], selection: $model.useMiles)
                         .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
+
+                    // iOS keeps the language per app; this opens Klar's page in Settings, where it is chosen.
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        HStack {
+                            Text("Language").font(V.body).foregroundStyle(V.text)
+                            Spacer()
+                            Text(Locale.current.localizedString(forLanguageCode: Bundle.main.preferredLocalizations.first ?? "en")?.capitalized ?? "")
+                                .font(V.body).foregroundStyle(V.textMuted)
+                            PhIcon(name: "caret-right", size: 12).foregroundStyle(V.textMuted)
+                        }
+                        .padding(.horizontal, 18).frame(height: 56)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
 
                     Button { showTrips = true } label: {
                         HStack {
@@ -60,6 +79,22 @@ struct SettingsSheet: View {
                             }
                             .padding(.leading, 18).padding(.trailing, 12).frame(height: 56)
                         }
+                        if let alertProblem, alerts.values.contains(true) {
+                            Divider().overlay(V.outline).padding(.leading, 18)
+                            Button {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(alertProblem).font(V.label).foregroundStyle(V.amber)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                    Text("Open Settings").font(V.label).foregroundStyle(V.text)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 18).padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
 
@@ -73,7 +108,7 @@ struct SettingsSheet: View {
                                 } label: {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(vehicle.vin == model.selectedVIN ? model.carName : (model.savedName(for: vehicle) ?? vehicle.nickname ?? vehicle.model ?? "Car"))
+                                            Text(vehicle.vin == model.selectedVIN ? model.carName : (model.savedName(for: vehicle) ?? vehicle.nickname ?? vehicle.model ?? String(localized: "Car")))
                                                 .font(V.body).foregroundStyle(V.text)
                                             Text(vehicle.vin).font(V.label).foregroundStyle(V.textFaint)
                                         }
@@ -99,19 +134,19 @@ struct SettingsSheet: View {
                     .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
 
                     Button { confirmSignOut = true } label: {
-                        Text(Demo.isSample ? "Leave sample car" : "Sign out").font(V.label).foregroundStyle(V.danger).frame(height: 44)
+                        Text(Demo.isSample ? LocalizedStringKey("Leave sample car") : LocalizedStringKey("Sign out")).font(V.label).foregroundStyle(V.danger).frame(height: 44)
                     }
                     if !Demo.isActive {
                         // Everything Fiat says about the car, to paste into an email when something's missing.
                         Button {
-                            reportState = "Reading…"
+                            reportState = String(localized: "Reading…")
                             Task {
                                 if let report = await model.carReport() {
                                     UIPasteboard.general.string = report
                                     Haptics.notify(.success)
-                                    reportState = "Copied. Paste it into an email to hello@mikkelkoster.com."
+                                    reportState = String(localized: "Copied. Paste it into an email to hello@mikkelkoster.com.")
                                 } else {
-                                    reportState = "Couldn't read the car just now."
+                                    reportState = String(localized: "Couldn't read the car just now.")
                                 }
                             }
                         } label: {
@@ -129,6 +164,29 @@ struct SettingsSheet: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if CarTimerLab.isAvailable, !Demo.isActive {
+                        Button {
+                            let lines = UserDefaults.standard.stringArray(forKey: "tripActivityLog") ?? []
+                            UIPasteboard.general.string = (["Learned correction \(String(format: "%.2f", TripLearning.correction)) from \(TripLearning.learnedTrips) trips"] + lines)
+                                .joined(separator: "\n")
+                            Haptics.notify(.success)
+                        } label: {
+                            Text("Copy trip log").font(V.label).foregroundStyle(V.text).frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        Task {
+                            UIPasteboard.general.string = await Diagnostics.report()
+                            Haptics.notify(.success)
+                            copiedDiagnostics = true
+                        }
+                    } label: {
+                        Text(copiedDiagnostics ? LocalizedStringKey("Copied. Paste it into an email to support.") : LocalizedStringKey("Copy diagnostics for support"))
+                            .font(V.label).foregroundStyle(V.textMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Copies app, notification and background settings, without your account details")
                     Text("Klar is an independent app, not affiliated with Stellantis or its brands.")
                         .font(V.label).foregroundStyle(V.textFaint).multilineTextAlignment(.center)
                     if let attribution = model.weatherAttribution, model.status?.outsideTemperature == nil {
@@ -150,25 +208,33 @@ struct SettingsSheet: View {
         .background(V.surface.ignoresSafeArea())
         .varmeSheet()
         // Back from Settings: Live Activities may have been switched on.
-        .onChange(of: phase) { _, phase in if phase == .active { activitiesOn = LiveActivities.areOn } }
+        .onChange(of: phase) { _, phase in
+            if phase == .active {
+                activitiesOn = LiveActivities.areOn
+                Task { alertProblem = await AlertReadiness.problem() }
+            }
+        }
+        .task { alertProblem = await AlertReadiness.problem() }
         .sheet(isPresented: $showTrips) { TripsSheet() }
         .sheet(isPresented: $showTimerLab) { CarTimerLab() }
         .sheet(isPresented: $showUnlock) { UnlockSheet() }
-        .confirmationDialog(Demo.isSample ? "Leave the sample car?" : "Sign out of \(model.account?.brand.name ?? "the account")?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button(Demo.isSample ? "Leave" : "Sign out", role: .destructive) { Task { await model.signOut() }; dismiss() }
+        .confirmationDialog(Demo.isSample ? LocalizedStringKey("Leave the sample car?")
+                            : model.account.map { LocalizedStringKey("Sign out of \($0.brand.name)?") } ?? LocalizedStringKey("Sign out of the account?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button(Demo.isSample ? LocalizedStringKey("Leave") : LocalizedStringKey("Sign out"), role: .destructive) { Task { await model.signOut() }; dismiss() }
         }
     }
 
     /// The odometer, the next service and the 12 V battery, as the car last reported them.
     private func carCard(_ status: VehicleStatus) -> some View {
         let rows: [(String, String, Color)] = [
-            status.odometerKm.map { ("Odometer", distance($0), V.text) },
-            (status.serviceDays != nil || status.serviceKm != nil) ? ("Next service",
-                [status.serviceDays.map { "\(Int($0)) days" }, status.serviceKm.map { distance($0) }].compactMap { $0 }.joined(separator: " or "),
+            status.odometerKm.map { (String(localized: "Odometer"), distance($0), V.text) },
+            (status.serviceDays != nil || status.serviceKm != nil) ? (String(localized: "Next service"),
+                nextServiceText(days: status.serviceDays.map { Int($0) }, km: status.serviceKm),
                 CarAlerts.serviceSoon(status) ? V.amber : V.text) : nil,
             status.auxBatteryVolts.map { v in
                 // Over ~13.5 V the car is topping it up from the big battery: that's healthy, not "charging".
-                ("12 V battery", String(format: "%.1f V", v) + (v < CarAlerts.lowVolts ? " · Low" : v < CarAlerts.voltsReset ? " · Fair" : " · Good"),
+                (String(localized: "12 V battery"), v < CarAlerts.lowVolts ? String(localized: "\(String(format: "%.1f", v)) V · Low")
+                    : v < CarAlerts.voltsReset ? String(localized: "\(String(format: "%.1f", v)) V · Fair") : String(localized: "\(String(format: "%.1f", v)) V · Good"),
                  v < CarAlerts.lowVolts ? V.danger : V.text)
             },
         ].compactMap { $0 }
@@ -186,31 +252,45 @@ struct SettingsSheet: View {
         .background(RoundedRectangle(cornerRadius: V.radiusCard, style: .continuous).fill(V.raised))
     }
 
+    /// "30 days or 1,200 km", whichever the car reports, as one sentence per language.
+    private func nextServiceText(days: Int?, km: Double?) -> String {
+        let daysText = days.map { String(localized: "\($0) days") }
+        let kmText = km.map { distance($0) }
+        if let daysText, let kmText { return String(localized: "\(daysText) or \(kmText)") }
+        return daysText ?? kmText ?? ""
+    }
+
     private func distance(_ km: Double) -> String {
         let value = model.useMiles ? km / 1.609 : km
         return "\(value.formatted(.number.precision(.fractionLength(0)))) \(model.useMiles ? "mi" : "km")"
     }
 
-    /// The one-time unlock: bought (or the paid app), or the way to it and to Restore purchase.
+    /// The unlock: subscribed (with the way to manage it), bought or the paid app, or the way to subscribe.
     private var unlockRow: some View {
         let unlock = Unlock.shared
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Klar").font(V.body).foregroundStyle(V.text)
-                Text(unlock.owned ? "Everything unlocked. Thank you."
-                     : Demo.isSample ? "Open on the sample car. Unlock to use it all with your own car."
-                     : "Climate, schedules, locking and trips in CarPlay")
+                Text(unlock.subscribed && !unlock.ownsForever ? String(localized: "Subscription active. Thank you.")
+                     : unlock.owned ? String(localized: "Everything unlocked. Thank you.")
+                     : Demo.isSample ? String(localized: "Open on the sample car. Unlock to use it all with your own car.")
+                     : unlock.inTrial ? String(localized: "Everything is open for \(unlock.trialDaysLeft) more days. Subscribe to keep it.")
+                     : String(localized: "Climate, schedules, locking and trips in CarPlay"))
                     .font(V.label).foregroundStyle(V.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if unlock.owned {
+            if unlock.subscribed && !unlock.ownsForever {
+                Button("Manage") { Task { await unlock.manageSubscription() } }
+                    .font(V.sora(14, .semibold)).foregroundStyle(V.amber)
+                    .frame(height: 36)
+            } else if unlock.owned {
                 Text("Unlocked").font(V.body).foregroundStyle(V.positive)
             } else {
                 Button("Unlock") { showUnlock = true }
                     .font(V.sora(14, .semibold)).foregroundStyle(V.ground)
                     .padding(.horizontal, 14).frame(height: 36)
-                    .background(Capsule().fill(V.amber))
+                    .background(Capsule().fill(V.positive))
             }
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
@@ -245,17 +325,19 @@ struct SettingsSheet: View {
         Binding(get: { alerts[kind] ?? false }, set: { on in
             alerts[kind] = on
             CarAlerts.set(kind, on)
+            if kind == .charged, !on { CarAlerts.setChargedOff() }
             ScheduleCoordinator.shared.reschedule(model.schedules)
             if on {
                 Task {
                     await ScheduleCoordinator.shared.requestPermission()
                     await CarAlerts.confirm(kind)
+                    alertProblem = await AlertReadiness.problem()
                 }
             }
         })
     }
 
-    private func field(_ title: String, text: Binding<String>, caps: Bool = false) -> some View {
+    private func field(_ title: LocalizedStringKey, text: Binding<String>, caps: Bool = false) -> some View {
         VTextRow(title: title, text: text, caps: caps)
     }
 }

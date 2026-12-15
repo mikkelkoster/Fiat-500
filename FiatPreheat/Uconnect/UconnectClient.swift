@@ -151,13 +151,13 @@ enum UconnectError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingAccount: "Add your Fiat account in Settings first."
-        case .loginFailed(let reason): "Login failed: \(reason)"
+        case .missingAccount: String(localized: "Add your Fiat account in Settings first.")
+        case .loginFailed(let reason): String(localized: "Login failed: \(reason)")
         case .requestFailed(_, let body) where body.contains("SERVICE_NOT_SUPPORTED"):
-            "Fiat says this car's subscription doesn't include that. It needs the My Remote package."
-        case .requestFailed(let code, let body): "Server returned \(code). \(body.prefix(200))"
-        case .commandRejected(let reason): "The car rejected the command: \(reason)"
-        case .unexpectedResponse(let detail): "Unexpected response: \(detail.prefix(200))"
+            String(localized: "Fiat says this car's subscription doesn't include that. It needs the My Remote package.")
+        case .requestFailed(let code, let body): String(localized: "Server returned \(code). \(String(body.prefix(200)))")
+        case .commandRejected(let reason): String(localized: "The car rejected the command: \(reason)")
+        case .unexpectedResponse(let detail): String(localized: "Unexpected response: \(String(detail.prefix(200)))")
         }
     }
 }
@@ -195,6 +195,17 @@ actor UconnectClient {
         session = Self.makeSession()
         signingIn?.cancel()
         signingIn = nil
+    }
+
+    /// Signs in from scratch on the next call: new cookies, new Fiat and AWS tokens. For when Fiat
+    /// calls the tokens invalid although they haven't expired.
+    func resetSignIn() {
+        uid = nil
+        aws = nil
+        signingIn?.cancel()
+        signingIn = nil
+        session.invalidateAndCancel()
+        session = Self.makeSession()
     }
 
     func setAccount(_ account: UconnectAccount?) {
@@ -449,9 +460,12 @@ actor UconnectClient {
     private func operationResult(vin: String, correlationId: String) async -> OperationResult? {
         guard let uid = try? await authenticatedUID() else { return nil }
 
-        if let json = try? await signedRequest("GET", "/v1/accounts/\(uid)/vehicles/\(vin)/remote/\(correlationId)/status/"),
-           let result = Self.parseResult((json["status"] ?? json["responseStatus"]) as? String) {
-            return result
+        if let json = try? await signedRequest("GET", "/v1/accounts/\(uid)/vehicles/\(vin)/remote/\(correlationId)/status/") {
+            let raw = (json["status"] ?? json["responseStatus"]) as? String
+            if let result = Self.parseResult(raw) {
+                KlarLog.add("command \(correlationId.prefix(8)): \(raw ?? "?")")
+                return result
+            }
         }
 
         // Some accounts get 404 from the status endpoint; the notification feed carries the same outcome.
@@ -460,15 +474,25 @@ actor UconnectClient {
               let match = items.first(where: { $0["correlationId"] as? String == correlationId }) else {
             return nil
         }
-        let status = ((match["notification"] as? [String: Any])?["data"] as? [String: Any])?["status"] as? String
+        let data = (match["notification"] as? [String: Any])?["data"] as? [String: Any]
+        let status = data?["status"] as? String
+        // The feed says why, e.g. a car that won't heat on a low battery; keep it for support.
+        KlarLog.add("command \(correlationId.prefix(8)) feed: \(status ?? "?") \(String(describing: data?["notification"] ?? data?["title"] ?? "").prefix(120))")
         return Self.parseResult(status) ?? .failed
     }
 
     static func parseResult(_ status: String?) -> OperationResult? {
-        switch status?.lowercased() {
-        case "success", "succeeded", "completed", "complete": .succeeded
-        case "failure", "failed", "error", "rejected": .failed
-        default: nil
+        guard let status = status?.lowercased() else { return nil }
+        switch status {
+        case "success", "succeeded", "completed", "complete": return .succeeded
+        case "failure", "failed", "error", "rejected": return .failed
+        default:
+            // Fiat also answers with longer codes (e.g. "FAILURE_…", "NOT_EXECUTED"); without this
+            // they read as "still waiting", and the screen kept saying the climate was on.
+            if ["fail", "reject", "error", "denied", "not_executed", "notexecuted", "timeout", "aborted"].contains(where: status.contains) {
+                return .failed
+            }
+            return nil
         }
     }
 
@@ -531,7 +555,10 @@ actor UconnectClient {
         tokenRequest.httpMethod = "POST"
         applyClientHeaders(&tokenRequest, apiKey: config.apiKey)
         tokenRequest.httpBody = try JSONSerialization.data(withJSONObject: ["gigya_token": idToken])
-        let identity = try await perform(tokenRequest)
+        let identity: [String: Any]
+        do { identity = try await perform(tokenRequest) } catch {
+            throw UconnectError.loginFailed("token exchange: \(error.localizedDescription)")
+        }
         guard let token = identity["Token"] as? String, let identityId = identity["IdentityId"] as? String else {
             throw UconnectError.loginFailed("no Cognito identity")
         }
@@ -545,7 +572,10 @@ actor UconnectClient {
             "IdentityId": identityId,
             "Logins": ["cognito-identity.amazonaws.com": token],
         ])
-        let credentials = try await perform(cognito)["Credentials"] as? [String: Any]
+        let credentials: [String: Any]?
+        do { credentials = try await perform(cognito)["Credentials"] as? [String: Any] } catch {
+            throw UconnectError.loginFailed("AWS credentials: \(error.localizedDescription)")
+        }
         guard let accessKeyId = credentials?["AccessKeyId"] as? String,
               let secretKey = credentials?["SecretKey"] as? String,
               let sessionToken = credentials?["SessionToken"] as? String,
@@ -570,7 +600,7 @@ actor UconnectClient {
             body: ["pin": Data(pin.utf8).base64EncodedString()]
         )
         guard let token = json["token"] as? String else {
-            throw UconnectError.commandRejected("PIN not accepted")
+            throw UconnectError.commandRejected(String(localized: "PIN not accepted"))
         }
         return token
     }

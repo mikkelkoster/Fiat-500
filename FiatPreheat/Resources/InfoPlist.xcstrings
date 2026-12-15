@@ -1,0 +1,34 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar uses your position to show how far away the car is, to give you walking directions to it, and during a trip you start to keep the charge you'll arrive with up to date."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar bruger din placering til at vise, hvor langt væk bilen er, til at give dig gåvejledning hen til den og, under en tur du starter, til at holde den ladning, du ankommer med, opdateret."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar usa tu ubicación para mostrar a qué distancia está el coche, darte indicaciones a pie hasta él y, durante un viaje que inicies, mantener actualizada la carga con la que llegarás."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar usa la tua posizione per mostrarti quanto è lontana l'auto, darti le indicazioni a piedi per raggiungerla e, durante un viaggio che avvii, tenere aggiornata la carica con cui arriverai."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

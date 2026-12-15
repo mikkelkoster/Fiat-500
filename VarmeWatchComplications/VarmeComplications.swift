@@ -25,7 +25,7 @@ struct ComplicationProvider: TimelineProvider {
         // While heating, one more entry when it should have finished so the face falls back.
         if car.isPreheating, let started = car.preheatStartedAt {
             var after = car; after.preheatStartedAt = nil
-            entries.append(ComplicationEntry(date: started.addingTimeInterval(30 * 60), car: after))
+            entries.append(ComplicationEntry(date: started.addingTimeInterval(CarSnapshot.climateDuration), car: after))
         }
         completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(30 * 60))))
     }
@@ -74,7 +74,7 @@ struct BatteryComplicationView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(car.carName).font(.headline).widgetAccentable()
                 Text("\(car.stateOfCharge.map { "\(Int($0)) %" } ?? "–") · \(car.rangeText)")
-                Text(car.isPreheating ? "Climate on" : car.isLocked == true ? "Locked" : car.isLocked == false ? "Unlocked" : (car.isCharging ? "Charging" : ""))
+                Text(car.isPreheating ? String(localized: "Climate on") : car.isLocked == true ? String(localized: "Locked") : car.isLocked == false ? String(localized: "Unlocked") : (car.isCharging ? String(localized: "Charging") : ""))
                     .foregroundStyle(car.isPreheating ? V.climate : .secondary)
             }
         }

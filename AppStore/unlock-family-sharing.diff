@@ -1,0 +1,59 @@
+--- a/FiatPreheat/App/Unlock.swift	2026-12-05 11:50:09
++++ b/FiatPreheat/App/Unlock.swift	2026-12-05 11:50:17
+@@ -1,6 +1,7 @@
+ import Foundation
+ import Observation
+ import StoreKit
++import UIKit
+ 
+ /// Klar is free to download and to try with the owner's own car: everything to look at (battery,
+ /// range, where the car is, trips, widgets, alerts), planning a trip with the arrival charge, and
+@@ -80,6 +81,12 @@
+     /// a refund) and checks what this Apple Account owns.
+     func start() {
+         guard updates == nil else { return }
++        // A family member's purchase can reach this phone while Klar sits in the background;
++        // look again each time Klar comes to the front instead of only at launch.
++        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
++                                               object: nil, queue: .main) { [weak self] _ in
++            Task { await self?.refresh() }
++        }
+         updates = Task.detached { [weak self] in
+             for await update in Transaction.updates {
+                 if case .verified(let transaction) = update { await transaction.finish() }
+@@ -97,12 +104,21 @@
+     /// Reads the purchase and the original download from the App Store's signed records.
+     func refresh() async {
+         var owns = false
++        var seen: [String] = []
+         for await entitlement in Transaction.currentEntitlements {
+-            if case .verified(let transaction) = entitlement,
+-               transaction.productID == Self.productID, transaction.revocationDate == nil {
+-                owns = true
++            switch entitlement {
++            case .verified(let transaction):
++                // .purchased (this Apple Account) or .familyShared (a family member's purchase):
++                // both unlock. Logged so support can tell which one a phone has.
++                seen.append("\(transaction.productID) \(transaction.ownershipType.rawValue)\(transaction.revocationDate == nil ? "" : " revoked")")
++                if transaction.productID == Self.productID, transaction.revocationDate == nil { owns = true }
++            case .unverified(let transaction, let error):
++                seen.append("\(transaction.productID) unverified: \(error.localizedDescription)")
+             }
+         }
++        if owns != purchased || !seen.isEmpty {
++            KlarLog.add("unlock: entitlements [\(seen.joined(separator: "; "))] owns \(owns)")
++        }
+         purchased = owns
+         if !paidApp, case .verified(let app)? = try? await AppTransaction.shared {
+             paidApp = Self.boughtAsPaidApp(originalAppVersion: app.originalAppVersion)
+@@ -152,7 +168,9 @@
+         do {
+             try await AppStore.sync()
+             await refresh()
+-            if !isUnlocked { message = "No purchase found for this Apple Account." }
++            if !owned {
++                message = "No purchase found for this Apple Account. If someone in your family bought Klar, check that Purchase Sharing is on in Family Sharing, and that this iPhone uses your own Apple Account for Media & Purchases."
++            }
+         } catch {
+             message = error.localizedDescription
+         }

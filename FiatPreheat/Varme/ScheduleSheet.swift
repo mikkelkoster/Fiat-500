@@ -124,14 +124,14 @@ struct ScheduleSheet: View {
         let on = model.schedules.filter(\.isEnabled)
         guard !on.isEmpty else { return nil }
         switch model.carTimerSync {
-        case .saving: return "Saving to the car…"
-        case .failed(let reason): return "Couldn't save to the car. \(reason) Until then, Klar reminds you to tap Start now."
-        case .unsupported: return "This car can't keep timers, so Klar reminds you to tap Start now."
+        case .saving: return String(localized: "Saving to the car…")
+        case .failed(let reason): return String(localized: "Couldn't save to the car. \(reason) Until then, Klar reminds you to tap Start now.")
+        case .unsupported: return String(localized: "This car can't keep timers, so Klar reminds you to tap Start now.")
         case .idle, .saved:
             let inCar = on.filter { model.schedulesInCar.contains($0.id) }.count
-            if inCar == on.count { return "Saved in the car. It runs on time, even with your phone off." }
-            if inCar > 0 { return "The car has room for \(inCar). The others come as a reminder to tap Start now." }
-            return model.carKeepsTimers ? nil : "Klar reminds you to tap Start now."
+            if inCar == on.count { return String(localized: "Saved in the car. It runs on time, even with your phone off.") }
+            if inCar > 0 { return String(localized: "The car has room for \(inCar). The others come as a reminder to tap Start now.") }
+            return model.carKeepsTimers ? nil : String(localized: "Klar reminds you to tap Start now.")
         }
     }
 
@@ -299,7 +299,7 @@ private struct ScheduleEditor: View {
 
     private var canSave: Bool { draft.isOnce ? !draft.hasPassed() : !draft.weekdays.isEmpty }
 
-    private func modeButton(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func modeButton(_ title: LocalizedStringKey, selected: Bool, action: @escaping () -> Void) -> some View {
         Button {
             guard !selected else { return }
             Haptics.select()

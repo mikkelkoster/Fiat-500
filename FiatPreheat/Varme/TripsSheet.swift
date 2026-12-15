@@ -36,7 +36,7 @@ struct TripsSheet: View {
                     } else if let error {
                         message(error)
                     } else if trips != nil {
-                        message("No trips yet. They show up after the car has been driven.")
+                        message(String(localized: "No trips yet. They show up after the car has been driven."))
                     } else {
                         ProgressView().tint(V.text).padding(.top, 60)
                     }
@@ -64,7 +64,7 @@ struct TripsSheet: View {
         }
     }
 
-    private func stat(_ label: String, value: String, unit: String?) -> some View {
+    private func stat(_ label: LocalizedStringKey, value: String, unit: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(V.label).foregroundStyle(V.textMuted)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -80,7 +80,7 @@ struct TripsSheet: View {
     private func row(_ trip: Trip) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(trip.start.map { $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) } ?? "Trip")
+                Text(trip.start.map { $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) } ?? String(localized: "Trip"))
                     .font(V.label).foregroundStyle(V.textMuted)
                 HStack(spacing: 6) {
                     if let d = trip.distanceKm { Text(distanceText(d)).font(V.body).foregroundStyle(V.text) }
@@ -114,7 +114,7 @@ struct TripsSheet: View {
                 Haptics.notify(.success)
                 copied = true
             } label: {
-                Text(copied ? "Copied" : "Copy Fiat's reply").font(V.label).foregroundStyle(V.text)
+                Text(copied ? LocalizedStringKey("Copied") : LocalizedStringKey("Copy Fiat's reply")).font(V.label).foregroundStyle(V.text)
                     .padding(.horizontal, 16).frame(height: 36)
                     .background(Capsule().strokeBorder(V.outline, lineWidth: 1))
             }
@@ -135,7 +135,7 @@ struct TripsSheet: View {
 
     private static func explain(_ error: Error) -> String {
         if case UconnectError.requestFailed(let code, _) = error, code == 404 || code == 403 || code == 400 {
-            return "Fiat doesn't share trips for this car or account."
+            return String(localized: "Fiat doesn't share trips for this car or account.")
         }
         return error.localizedDescription
     }

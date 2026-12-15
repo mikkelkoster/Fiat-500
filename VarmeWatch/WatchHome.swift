@@ -43,7 +43,7 @@ struct WatchHome: View {
             }
             .animation(.easeOut(duration: 0.25), value: model.message)
         }
-        .confirmationDialog("Unlock \(model.car?.carName ?? "the car")?", isPresented: $confirmUnlock) {
+        .confirmationDialog("Unlock \(model.car?.carName ?? String(localized: "the car"))?", isPresented: $confirmUnlock) {
             Button("Unlock") { model.send("unlock") }
         }
     }
@@ -79,9 +79,9 @@ struct WatchHome: View {
         if car.isPreheating, let started = car.preheatStartedAt {
             Button { model.send("stop") } label: {
                 VStack(spacing: 2) {
-                    Text(timerInterval: Date()...started.addingTimeInterval(30 * 60), countsDown: true)
+                    Text(timerInterval: Date()...started.addingTimeInterval(CarSnapshot.climateDuration), countsDown: true)
                         .font(V.sora(24, .ultraLight)).foregroundStyle(V.climate).monospacedDigit()
-                    Text(model.sending == "stop" ? "Stopping…" : "Tap to stop").font(V.sora(11)).foregroundStyle(V.textMuted)
+                    Text(model.sending == "stop" ? LocalizedStringKey("Stopping…") : LocalizedStringKey("Tap to stop")).font(V.sora(11)).foregroundStyle(V.textMuted)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(V.climate.opacity(0.12)))
@@ -94,7 +94,7 @@ struct WatchHome: View {
                 HStack(spacing: 8) {
                     if model.sending == "preheat" { ProgressView().tint(V.ground).frame(width: 18, height: 18) }
                     else { PhIcon(name: "wind", size: 18) }
-                    Text(model.sending == "preheat" ? "Connecting…" : "Climate").font(V.sora(16, .semibold))
+                    Text(model.sending == "preheat" ? LocalizedStringKey("Connecting…") : LocalizedStringKey("Climate")).font(V.sora(16, .semibold))
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 // The phone's white Climate button, so the two read as one app.
@@ -107,7 +107,7 @@ struct WatchHome: View {
         }
     }
 
-    private func tile(icon: String, title: String, command: String) -> some View {
+    private func tile(icon: String, title: LocalizedStringKey, command: String) -> some View {
         Button {
             if command == "unlock" { confirmUnlock = true } else { model.send(command) }
         } label: {

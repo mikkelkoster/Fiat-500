@@ -57,7 +57,7 @@ enum V {
 
     static func batteryWord(_ soc: Double?) -> String? {
         guard let soc else { return nil }
-        return soc >= 40 ? nil : soc >= 15 ? "Low" : "Very low"
+        return soc >= 40 ? nil : soc >= 15 ? String(localized: "Low") : String(localized: "Very low")
     }
 }
 
@@ -111,8 +111,20 @@ extension Color {
 enum Greeting {
     static func text(for date: Date = Date(), name: String?) -> String {
         let hour = Calendar.current.component(.hour, from: date)
-        let part = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : hour < 22 ? "Good evening" : "Good night"
-        if let name, !name.isEmpty { return "\(part), \(name)" }
-        return part
+        let named = name.flatMap { $0.isEmpty ? nil : $0 }
+        switch hour {
+        case 5..<12:
+            if let named { return String(localized: "Good morning, \(named)") }
+            return String(localized: "Good morning")
+        case 12..<18:
+            if let named { return String(localized: "Good afternoon, \(named)") }
+            return String(localized: "Good afternoon")
+        case 18..<22:
+            if let named { return String(localized: "Good evening, \(named)") }
+            return String(localized: "Good evening")
+        default:
+            if let named { return String(localized: "Good night, \(named)") }
+            return String(localized: "Good night")
+        }
     }
 }

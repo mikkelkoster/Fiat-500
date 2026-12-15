@@ -44,9 +44,14 @@ struct CarSnapshot: Codable, Equatable {
         VarmeGroup.defaults.set(try? JSONEncoder().encode(self), forKey: VarmeGroup.snapshotKey)
     }
 
+    /// How long the car runs its climate before turning it off by itself. Fiat doesn't report it,
+    /// so it's assumed: 15 minutes, the shortest seen on a 500e (a 2021 500e stops at 15, Klar's own 2022 at 30),
+    /// so the countdown never says it's still on after the car has stopped.
+    static let climateDuration: TimeInterval = 15 * 60
+
     var isPreheating: Bool {
         guard let preheatStartedAt else { return false }
-        return Date().timeIntervalSince(preheatStartedAt) < 30 * 60
+        return Date().timeIntervalSince(preheatStartedAt) < Self.climateDuration
     }
 
     var rangeText: String {

@@ -7,12 +7,16 @@ import Foundation
 ///   -preheatDemo                  turn it on
 ///   -demoScreen home|preheating|charging|find|schedule|settings|trip|onboarding   which screen to open on
 ///   -demoSoc 24  -demoName "…"     battery level and car name, for checking layouts
+///   -demoUnplugged YES               the car is not plugged in
 ///   -demoRange 165                 the range, when it shouldn't follow the battery level
 ///   -demoDestination "Aarhus"      with -demoScreen trip, plans a trip there
 ///   -demoUnlocked YES              the car reports unlocked
 ///   -demoLoading YES               no numbers yet: the gauge shows it's loading
 ///   -demoFuel 64                   a tank too (a plug-in hybrid); with -demoPetrol YES, no battery at all
 ///   -demoVolts 11.7                the 12 V battery reading
+///   -demoDriving YES               driving: the lock slider gives way to "Driving"
+///   -demoReportAge 4               the car's last report, this many hours ago
+///   -demoLock unknown              Fiat sent no door state: the slider can go either way
 ///   -onboardingStep 0…5 (2 is what it costs)            with -demoScreen onboarding, which step to open on
 enum Demo {
     static var isActive: Bool { launchedAsDemo || UserDefaults.standard.bool(forKey: sampleKey) }
@@ -46,8 +50,11 @@ enum Demo {
         var status = VehicleStatus(stateOfCharge: petrol ? nil : soc ?? (charging ? 76 : 100),
                                    range: petrol ? nil : UserDefaults.standard.string(forKey: "demoRange").flatMap(Double.init)
                                        ?? soc.map { $0 * 2.6 } ?? (charging ? 198 : 260), rangeUnit: "km",
-                                   isCharging: petrol ? nil : charging, isPluggedIn: petrol ? nil : true, updatedAt: Date(),
-                                   isLocked: !UserDefaults.standard.bool(forKey: "demoUnlocked"))
+                                   isCharging: petrol ? nil : charging, isPluggedIn: petrol ? nil : !UserDefaults.standard.bool(forKey: "demoUnplugged"),
+                                   updatedAt: Date().addingTimeInterval(-3600 * (UserDefaults.standard.string(forKey: "demoReportAge").flatMap(Double.init) ?? 0)),
+                                   isLocked: UserDefaults.standard.string(forKey: "demoLock") == "unknown" ? nil
+                                       : !UserDefaults.standard.bool(forKey: "demoUnlocked"))
+        if charging { status.minutesToFull = 150 }
         status.odometerKm = 23_486
         status.serviceDays = 185
         status.serviceKm = 9_123

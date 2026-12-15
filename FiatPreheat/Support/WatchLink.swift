@@ -37,18 +37,18 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
             var ok = true
             var text = ""
             if !model.hasAccount {
-                ok = false; text = "Sign in on your iPhone first."
+                ok = false; text = String(localized: "Sign in on your iPhone first.")
             } else if name == "refresh" {
                 await model.refreshStatus()
             } else if let command = Self.commands[name] {
                 let state = await model.perform(command, waitForCar: false)
                 switch state {
                 case .failed(let error): ok = false; text = error
-                case .done(_, .failed, _): ok = false; text = "The car didn't accept it."
-                default: text = Self.sent[name] ?? "Sent"
+                case .done(_, .failed, _): ok = false; text = String(localized: "The car didn't accept it.")
+                default: text = Self.sent[name] ?? String(localized: "Sent")
                 }
             } else {
-                ok = false; text = "Unknown command."
+                ok = false; text = String(localized: "Unknown command.")
             }
             model.publishSnapshot()
             var reply: [String: Any] = ["ok": ok, "message": text]
@@ -61,6 +61,7 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         "preheat": .preconditionOn, "stop": .preconditionOff, "lock": .lock, "unlock": .unlock, "lights": .lights,
     ]
     private static let sent: [String: String] = [
-        "preheat": "Climate on", "stop": "Climate off", "lock": "Locking", "unlock": "Unlocking", "lights": "Lights flashed",
+        "preheat": String(localized: "Climate on"), "stop": String(localized: "Climate off"), "lock": String(localized: "Locking"),
+        "unlock": String(localized: "Unlocking"), "lights": String(localized: "Lights flashed"),
     ]
 }

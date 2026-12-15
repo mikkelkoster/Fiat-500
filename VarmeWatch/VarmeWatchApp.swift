@@ -46,7 +46,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
 
     func send(_ command: String) {
         if Self.isDemo { pretend(command); return }
-        guard WCSession.default.activationState == .activated else { show("Open Klar on your iPhone once.", error: true); return }
+        guard WCSession.default.activationState == .activated else { show(String(localized: "Open Klar on your iPhone once."), error: true); return }
         sending = command
         WKInterfaceDeviceHaptic.start()
         WCSession.default.sendMessage(["command": command], replyHandler: { reply in
@@ -60,7 +60,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
         }, errorHandler: { _ in
             Task { @MainActor in
                 self.sending = nil
-                self.show("Can't reach your iPhone.", error: true)
+                self.show(String(localized: "Can't reach your iPhone."), error: true)
                 WKInterfaceDeviceHaptic.result(false)
             }
         })
@@ -82,7 +82,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
             default: break
             }
             sending = nil
-            show(["preheat": "Climate on", "stop": "Climate off", "lock": "Locked", "unlock": "Unlocked", "lights": "Lights flashed"][command] ?? "Done", error: false)
+            show(["preheat": String(localized: "Climate on"), "stop": String(localized: "Climate off"), "lock": String(localized: "Locked"), "unlock": String(localized: "Unlocked"), "lights": String(localized: "Lights flashed")][command] ?? String(localized: "Done"), error: false)
             WKInterfaceDeviceHaptic.result(true)
         }
     }

@@ -66,8 +66,8 @@ struct PreheatSchedule: Codable, Identifiable, Hashable, Sendable {
     var daysText: String {
         guard let onceOn else { return Weekdays.text(weekdays) }
         let calendar = Calendar.current
-        if calendar.isDateInToday(onceOn) { return "Today" }
-        if calendar.isDateInTomorrow(onceOn) { return "Tomorrow" }
+        if calendar.isDateInToday(onceOn) { return String(localized: "Today") }
+        if calendar.isDateInTomorrow(onceOn) { return String(localized: "Tomorrow") }
         return onceOn.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 

@@ -30,8 +30,8 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
 
     func configure() {
         center.delegate = self
-        let start = UNNotificationAction(identifier: Self.startActionID, title: "Start now", options: [])
-        let lock = UNNotificationAction(identifier: CarAlerts.lockActionID, title: "Lock", options: [])
+        let start = UNNotificationAction(identifier: Self.startActionID, title: String(localized: "Start now"), options: [])
+        let lock = UNNotificationAction(identifier: CarAlerts.lockActionID, title: String(localized: "Lock"), options: [])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.categoryID, actions: [start], intentIdentifiers: []),
             UNNotificationCategory(identifier: CarAlerts.lockCategoryID, actions: [lock], intentIdentifiers: []),
@@ -54,8 +54,8 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
 
             for schedule in schedules where schedule.isEnabled {
                 let content = UNMutableNotificationContent()
-                content.title = "Climate for \(schedule.readyTimeText)"
-                content.body = "Tap Start now to have the car ready on time."
+                content.title = String(localized: "Climate for \(schedule.readyTimeText)")
+                content.body = String(localized: "Tap Start now to have the car ready on time.")
                 content.sound = .default
                 content.categoryIdentifier = Self.categoryID
                 content.userInfo = ["scheduleID": schedule.id.uuidString]
@@ -105,7 +105,12 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
         guard let when = [nextSchedule, alertsCheck].compactMap({ $0 }).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskID)
         request.earliestBeginDate = when
-        try? BGTaskScheduler.shared.submit(request)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            // Fails when Background App Refresh is off or the app is in Low Power Mode, etc.
+            KlarLog.add("background look not booked: \(error.localizedDescription)")
+        }
     }
 
     private static func alertsOn() -> Bool {
@@ -115,6 +120,7 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
     // MARK: Firing
 
     private func handleBackgroundRefresh(_ task: BGAppRefreshTask) {
+        KlarLog.add("background look started")
         let work = Task { @MainActor in
             let model = CarModel.shared
             // Schedules the car keeps run on the car's own clock; only the rest are Klar's to start.
@@ -129,7 +135,7 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
             self.submitBackgroundRefresh(for: reminded, charging: model.status?.isCharging == true)
             task.setTaskCompleted(success: true)
         }
-        task.expirationHandler = { work.cancel() }
+        task.expirationHandler = { KlarLog.add("background look ran out of time"); work.cancel() }
     }
 
     /// The start time a wake-up at `now` should act on, if any.
@@ -180,26 +186,51 @@ final class ScheduleCoordinator: NSObject, UNUserNotificationCenterDelegate, @un
 
     // MARK: UNUserNotificationCenterDelegate
 
+    // The async forms of these delegate methods return to iOS off the main thread, and UIKit
+    // asserts on that when the tap opens the app (crash in _updateSnapshotAndStateRestoration).
+    // The completion-handler forms, called on the main actor, avoid it.
+
     /// App is open when the schedule fires: just do it.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        await preheatFromNotification(notification)
-        return [.banner, .sound]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let done = MainThreadCallback(completionHandler)
+        Task { @MainActor in
+            done.call([.banner, .sound])
+            await self.preheatFromNotification(notification)
+        }
     }
 
     /// "Preheat now" action or a tap on the notification.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard response.actionIdentifier != UNNotificationDismissActionIdentifier else { return }
-        if response.actionIdentifier == CarAlerts.lockActionID {
-            await Self.lock()
-            return
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let done = MainThreadCallback(completionHandler)
+        Task { @MainActor in
+            let action = response.actionIdentifier
+            let tapped = action == UNNotificationDefaultActionIdentifier
+            // A tap opens the app, so let iOS finish that straight away. Background actions
+            // (Start now, Lock) keep the app awake until the command has gone out.
+            if tapped || action == UNNotificationDismissActionIdentifier { done.call(()) }
+            if action == UNNotificationDismissActionIdentifier { return }
+            if action == CarAlerts.lockActionID {
+                await Self.lock()
+            } else {
+                await self.preheatFromNotification(response.notification, tapped: tapped)
+            }
+            if !tapped { done.call(()) }
         }
-        await preheatFromNotification(response.notification,
-                                      tapped: response.actionIdentifier == UNNotificationDefaultActionIdentifier)
     }
 }
+
+/// Carries a UIKit completion handler into a main-actor task.
+private struct MainThreadCallback<T>: @unchecked Sendable {
+    let body: (T) -> Void
+    init(_ body: @escaping (T) -> Void) { self.body = body }
+    @MainActor func call(_ value: T) { body(value) }
+}
+

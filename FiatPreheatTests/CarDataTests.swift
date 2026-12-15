@@ -236,8 +236,33 @@ final class ArrivalEstimateTests: XCTestCase {
     func testMotorwaySpeedCostsExtra() {
         XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: nil), 1)
         XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 45), 1)
-        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 80), 1.175, accuracy: 0.001)
-        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 130), 1.35, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 80), 1.164, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 120), 1.5, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 130), 1.605, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.speedFactor(averageKmh: 170), 1.8, accuracy: 0.001)
+    }
+
+    func testARouteWithMotorwayIsNotReadAsItsAverage() {
+        // Silkeborg to Aarhus, Pernille's drive: 47.2 km in 44 min (64 km/h), mostly motorway.
+        let silkeborg = ArrivalEstimate.routeFactor(distanceKm: 47.2, travelTime: 44 * 60, hasHighways: true)
+        XCTAssertEqual(silkeborg, 1.37, accuracy: 0.01)
+        // The same average on country roads is just that speed.
+        XCTAssertEqual(ArrivalEstimate.routeFactor(distanceKm: 47.2, travelTime: 44 * 60, hasHighways: false), 1.07, accuracy: 0.01)
+        // All motorway, all town.
+        XCTAssertEqual(ArrivalEstimate.routeFactor(distanceKm: 110, travelTime: 3600, hasHighways: true), 1.5, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.routeFactor(distanceKm: 10, travelTime: 3600, hasHighways: true), 1, accuracy: 0.001)
+        // From 82 % at 2.87 km a percent on a 2 °C morning: about 55 %, not the 65 % the old sum said.
+        let e = ArrivalEstimate.estimate(stateOfCharge: 82, kmPerPercent: 2.87, distanceKm: 47.2, factor: silkeborg,
+                                         correction: ArrivalEstimate.temperatureFactor(celsius: 2))
+        XCTAssertEqual(e.rounded.arrival, 55)
+    }
+
+    func testColdCostsCharge() {
+        XCTAssertEqual(ArrivalEstimate.temperatureFactor(celsius: nil), 1)
+        XCTAssertEqual(ArrivalEstimate.temperatureFactor(celsius: 22), 1)
+        XCTAssertEqual(ArrivalEstimate.temperatureFactor(celsius: 5), 1.16, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.temperatureFactor(celsius: 0), 1.24, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.temperatureFactor(celsius: -20), 1.45, accuracy: 0.001)
     }
 
     func testATownTripLeavesWhatTheRangeSays() {
@@ -268,13 +293,52 @@ final class ArrivalEstimateTests: XCTestCase {
         plan.drivenKm = 27.5
         // 27.5 km driven (10 %) and 27.5 km to go (10 %): 40 %.
         XCTAssertEqual(plan.estimate(remainingKm: 27.5).percent, 40, accuracy: 0.001)
-        // The car now says 45 % with 117 km: 2.6 km a percent, from 45 % with 27.5 km to go.
-        plan.carReported(stateOfCharge: 45, rangeKm: 117, at: Date())
+        // The car now says 50 % with 130 km, as the plan said: 2.6 km a percent, from 50 % with 27.5 km to go.
+        plan.carReported(stateOfCharge: 50, rangeKm: 130, at: Date())
         XCTAssertEqual(plan.kmPerPercent, 2.6, accuracy: 0.001)
-        XCTAssertEqual(plan.estimate(remainingKm: 27.5).percent, 45 - 27.5 / 2.6, accuracy: 0.001)
+        XCTAssertEqual(plan.estimate(remainingKm: 27.5).percent, 50 - 27.5 / 2.6, accuracy: 0.001)
         // An older report than the one counted from changes nothing.
         plan.carReported(stateOfCharge: 70, rangeKm: 200, at: Date(timeIntervalSinceNow: -3600))
-        XCTAssertEqual(plan.anchorSoc, 45)
+        XCTAssertEqual(plan.anchorSoc, 50)
+    }
+
+    func testATripThatUsesMoreThanPlannedCorrectsTheRest() {
+        var plan = TripPlan(name: "Flensborg", latitude: 54.8, longitude: 9.4, startedAt: Date(), kmPerPercent: 2.75, averageKmh: 50,
+                            anchorSoc: 60, anchorAt: Date(timeIntervalSinceNow: -600))
+        plan.drivenKm = 27.5   // the plan said 10 %
+        plan.carReported(stateOfCharge: 45, rangeKm: nil, at: Date())  // but it used 15 %
+        XCTAssertEqual(plan.tripCorrection, 19.0 / 14.0, accuracy: 0.001)
+        // From 45 % with 27.5 km to go, the rest now costs more than the 10 % the plan alone says.
+        XCTAssertLessThan(plan.estimate(remainingKm: 27.5).percent, 45 - 27.5 / 2.75)
+    }
+
+    func testAChargeOnTheWayIsNotMistakenForADriveThatUsedLess() {
+        var plan = TripPlan(name: "Flensborg", latitude: 54.8, longitude: 9.4, startedAt: Date(), kmPerPercent: 2.75, averageKmh: 50,
+                            anchorSoc: 15, anchorAt: Date(timeIntervalSinceNow: -3600))
+        plan.drivenKm = 20
+        plan.carReported(stateOfCharge: 80, rangeKm: 220, at: Date())  // charged on the way
+        XCTAssertEqual(plan.tripCorrection, 1, accuracy: 0.001)
+        XCTAssertEqual(plan.charged, true)
+        XCTAssertEqual(plan.anchorSoc, 80)
+    }
+
+    func testALowLevelFreezesTheMeasureAndWidensTheBand() {
+        var plan = TripPlan(name: "Hjem", latitude: 55, longitude: 9, startedAt: Date(), kmPerPercent: 2.75, averageKmh: 50,
+                            anchorSoc: 30, anchorAt: Date(timeIntervalSinceNow: -600))
+        plan.carReported(stateOfCharge: 12, rangeKm: 20, at: Date())  // the car's range turns cautious at a low level
+        XCTAssertEqual(plan.kmPerPercent, 2.75, accuracy: 0.001)
+        let low = ArrivalEstimate.estimate(stateOfCharge: 12, kmPerPercent: 2.75, weightedKm: 10, aheadFactor: 1, correction: 1)
+        let high = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, weightedKm: 10, aheadFactor: 1, correction: 1)
+        XCTAssertGreaterThan(low.high - low.low, high.high - high.low)
+        // And measuring more of the trip narrows it again.
+        let measured = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, weightedKm: 100, aheadFactor: 1, correction: 1, evidence: 30)
+        let unmeasured = ArrivalEstimate.estimate(stateOfCharge: 60, kmPerPercent: 2.75, weightedKm: 100, aheadFactor: 1, correction: 1)
+        XCTAssertLessThan(measured.high - measured.low, unmeasured.high - unmeasured.low)
+    }
+
+    func testAMiddleLevelUsesTheBestFullChargeRatherThanTheCautiousRange() {
+        XCTAssertEqual(ArrivalEstimate.kmPerPercent(stateOfCharge: 12, rangeKm: 20, bestFullRangeKm: 280)!, 2.52, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.kmPerPercent(stateOfCharge: 12, rangeKm: 30, bestFullRangeKm: nil)!, 2.5, accuracy: 0.001)
     }
 }
 
@@ -291,9 +355,161 @@ final class UnlockTests: XCTestCase {
         XCTAssertFalse(Unlock.boughtAsPaidApp(originalAppVersion: ""))
     }
 
+    func testOnlyTheTwoSubscriptionsCountAsSubscriptions() {
+        XCTAssertTrue(Unlock.isSubscription(productID: Unlock.monthlyID))
+        XCTAssertTrue(Unlock.isSubscription(productID: Unlock.yearlyID))
+        XCTAssertFalse(Unlock.isSubscription(productID: Unlock.productID), "the lifetime unlock is not a subscription")
+        XCTAssertFalse(Unlock.isSubscription(productID: "dk.koster.varme.other"))
+    }
+
+    func testTheFreeDaysLastFourteenDays() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func left(afterDays days: Double) -> Int { Unlock.trialDaysLeft(start: start, now: start.addingTimeInterval(days * 86_400)) }
+        XCTAssertEqual(Unlock.trialDays, 14)
+        XCTAssertEqual(left(afterDays: 0), 14)
+        XCTAssertEqual(left(afterDays: 1), 13)
+        XCTAssertEqual(left(afterDays: 13.5), 1)
+        XCTAssertEqual(left(afterDays: 14), 0, "the fifteenth day is paid")
+        XCTAssertEqual(left(afterDays: 40), 0)
+        XCTAssertEqual(left(afterDays: -1), 14, "a clock set back gives no more than 14 days")
+    }
+
+    func testTheReminderComesTwoDaysBeforeTheEnd() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Copenhagen")!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 10))!
+        let reminder = Unlock.trialReminderDate(start: start, calendar: calendar)!
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: reminder)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2026, 12, 26, 18, 0])
+        XCTAssertEqual(Unlock.trialDaysLeft(start: start, now: reminder), 2, "two days are left when it arrives")
+    }
+
+    func testYearlySaving() {
+        XCTAssertEqual(Unlock.yearlySavingPercent(monthly: 19, yearly: 149), 35)
+        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 19, yearly: 228), "twelve months at the monthly price is no saving")
+        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 19, yearly: 300))
+        XCTAssertNil(Unlock.yearlySavingPercent(monthly: 0, yearly: 149))
+    }
+
     func testStoppingAndReadingStayFree() {
         XCTAssertEqual(Unlock.freeCommands, [.preconditionOff, .deepRefresh, .locate])
         XCTAssertFalse(Unlock.freeCommands.contains(.preconditionOn))
         XCTAssertFalse(Unlock.freeCommands.contains(.unlock))
+    }
+}
+
+final class TripLearningTests: XCTestCase {
+    func testAFirstTripMovesMostOfTheWay() {
+        // Klar worked out 20 %, the car used 23 %: the correction moves 60 % of the way to 1.15.
+        XCTAssertEqual(TripLearning.updated(correction: 1, trips: 0, predictedUsed: 20, actualUsed: 23)!, 1.09, accuracy: 0.001)
+    }
+
+    func testLaterTripsMoveLess() {
+        XCTAssertEqual(TripLearning.updated(correction: 1.1, trips: 6, predictedUsed: 20, actualUsed: 20)!, 1.075, accuracy: 0.001)
+    }
+
+    func testShortTripsAndOddReadingsTeachNothingWild() {
+        XCTAssertNil(TripLearning.updated(correction: 1, trips: 0, predictedUsed: 3, actualUsed: 5))
+        XCTAssertNil(TripLearning.updated(correction: 1, trips: 0, predictedUsed: 10, actualUsed: -2))
+        // Ten times what was expected is capped, and so is the correction.
+        XCTAssertEqual(TripLearning.updated(correction: 1.35, trips: 0, predictedUsed: 10, actualUsed: 100)!, 1.4, accuracy: 0.001)
+    }
+}
+
+final class TripWeightingTests: XCTestCase {
+    func testMotorwayStretchesCostMoreThanTownOnes() {
+        var plan = TripPlan(name: "Odense", latitude: 55.4, longitude: 10.4, startedAt: Date(), kmPerPercent: 2.5, averageKmh: 50,
+                            anchorSoc: 80, anchorAt: Date())
+        plan.drivenWeightedKm = 0
+        plan.anchorDrivenWeightedKm = 0
+        plan.correction = 1
+        plan.drove(km: 10, kmh: 40)    // 10 km in town: 4 %
+        plan.drove(km: 10, kmh: 120)   // 10 km of motorway: 1.5 × 4 = 6 %
+        plan.aheadAverageKmh = 50
+        XCTAssertEqual(plan.estimate(remainingKm: 0).percent, 80 - 4 - 6, accuracy: 0.001)
+        XCTAssertEqual(plan.drivenKm, 20, accuracy: 0.001)
+    }
+
+    func testTheLearnedCorrectionScalesTheEstimate() {
+        var plan = TripPlan(name: "Odense", latitude: 55.4, longitude: 10.4, startedAt: Date(), kmPerPercent: 2.5, averageKmh: 50,
+                            anchorSoc: 80, anchorAt: Date())
+        plan.correction = 1.1
+        plan.aheadAverageKmh = 50
+        // 50 km at town speed is 20 %, and this car has used 10 % more than that before.
+        XCTAssertEqual(plan.estimate(remainingKm: 50).percent, 80 - 22, accuracy: 0.001)
+        // And 5 °C outside costs 16 % more again.
+        plan.temperatureFactor = 1.16
+        XCTAssertEqual(plan.estimate(remainingKm: 50).percent, 80 - 22 * 1.16, accuracy: 0.001)
+    }
+}
+
+import MapKit
+
+final class RouteLineTests: XCTestCase {
+    /// A straight east-west road in Silkeborg, about 1.2 km long.
+    private let line = [CLLocationCoordinate2D(latitude: 56.17, longitude: 9.54),
+                        CLLocationCoordinate2D(latitude: 56.17, longitude: 9.56)].map(MKMapPoint.init)
+
+    @MainActor func testOnTheRoadIsNearTheLine() throws {
+        let off = try XCTUnwrap(TripTracker.distance(from: .init(latitude: 56.17, longitude: 9.55), toLine: line))
+        XCTAssertLessThan(off, 1)
+    }
+
+    @MainActor func testAStreetAwayIsOffTheLine() throws {
+        // 0.001° of latitude is about 111 m.
+        let off = try XCTUnwrap(TripTracker.distance(from: .init(latitude: 56.171, longitude: 9.55), toLine: line))
+        XCTAssertEqual(off, 111, accuracy: 3)
+    }
+
+    @MainActor func testPastTheEndCountsFromTheEnd() throws {
+        let off = try XCTUnwrap(TripTracker.distance(from: .init(latitude: 56.17, longitude: 9.5636), toLine: line))
+        XCTAssertEqual(off, 223, accuracy: 5)  // 0.0036° of longitude at 56° N
+    }
+
+    @MainActor func testNoLineNoAnswer() {
+        XCTAssertNil(TripTracker.distance(from: .init(latitude: 56.17, longitude: 9.55), toLine: []))
+    }
+}
+
+final class ShortTripTests: XCTestCase {
+    func testAColdStartCostsSomething() {
+        XCTAssertEqual(ArrivalEstimate.startCost(celsius: 15), 0)
+        XCTAssertEqual(ArrivalEstimate.startCost(celsius: 1), 1.08, accuracy: 0.001)
+        XCTAssertEqual(ArrivalEstimate.startCost(celsius: -20), 2.5)
+        XCTAssertEqual(ArrivalEstimate.startCost(celsius: nil), 0)
+    }
+
+    /// 27 Nov 2026: 4.3 km at 1 °C from 100 %, 2.6 km a percent; the car then said 96.
+    func testTheSchoolRunAtOneDegree() {
+        let e = ArrivalEstimate.estimate(stateOfCharge: 100, kmPerPercent: 2.6, distanceKm: 4.3, factor: 1,
+                                         correction: ArrivalEstimate.temperatureFactor(celsius: 1),
+                                         startCost: ArrivalEstimate.startCost(celsius: 1))
+        XCTAssertEqual(e.rounded.arrival, 97)  // was 98 without the start
+    }
+
+    func testOnceTheCarReportsTheStartIsInItsLevel() {
+        var plan = TripPlan(name: "X", latitude: 0, longitude: 0, startedAt: Date(), kmPerPercent: 2.5, averageKmh: 40,
+                            anchorSoc: 90, anchorAt: Date().addingTimeInterval(-600))
+        plan.startCost = 1
+        XCTAssertEqual(plan.estimate(remainingKm: 5).percent, 87, accuracy: 0.001)
+        plan.carReported(stateOfCharge: 89, rangeKm: nil, at: Date().addingTimeInterval(60))
+        XCTAssertEqual(plan.estimate(remainingKm: 5).percent, 87, accuracy: 0.001)  // 89 − 2, no start on top
+    }
+
+    func testShortTripsAddUpBeforeTheyTeach() {
+        let keys = ["trip.correction", "trip.learnedTrips", "trip.pendingLearning", "trip.poolPredicted", "trip.poolActual"]
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, saved) { UserDefaults.standard.set(v, forKey: k) } }
+        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+
+        let arrived = Date()
+        // Two trips each predicted 2 %, each used 3 % (after the start's 0.5).
+        TripLearning.pending = .init(startSoc: 90, startedAt: arrived, predictedUsed: 2, arrivedAt: arrived, startCost: 0.5)
+        TripLearning.carReported(stateOfCharge: 86.5, isCharging: false, at: arrived.addingTimeInterval(60))
+        XCTAssertEqual(TripLearning.correction, 1)  // not yet: 2 % is mostly rounding
+        TripLearning.pending = .init(startSoc: 86.5, startedAt: arrived, predictedUsed: 2, arrivedAt: arrived, startCost: 0.5)
+        TripLearning.carReported(stateOfCharge: 83, isCharging: false, at: arrived.addingTimeInterval(120))
+        XCTAssertEqual(TripLearning.correction, 1.3, accuracy: 0.001)  // 1 + (6/4 − 1) × 0.6
+        XCTAssertEqual(TripLearning.learnedTrips, 1)
     }
 }

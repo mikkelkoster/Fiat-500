@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The white pill button, 60 pt (64 in the hero). `prominent: false` is the raised secondary.
 struct VButton: View {
-    let title: String
+    let title: Text
     var icon: String? = nil
     var prominent = true
     var height: CGFloat = V.buttonHeight
@@ -22,6 +22,24 @@ struct VButton: View {
     var glassSheen = false
     let action: () -> Void
 
+    init(title: LocalizedStringKey, icon: String? = nil, prominent: Bool = true, height: CGFloat = V.buttonHeight,
+         tint: Color? = nil, loading: Bool = false, glass: Bool = false, glassTint: Color = V.text,
+         glassInk: Color = V.ground, glassSheen: Bool = false, action: @escaping () -> Void) {
+        self.title = Text(title); self.icon = icon; self.prominent = prominent; self.height = height
+        self.tint = tint; self.loading = loading; self.glass = glass; self.glassTint = glassTint
+        self.glassInk = glassInk; self.glassSheen = glassSheen; self.action = action
+    }
+
+    /// A title that is already a finished String (localised where it was made).
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, icon: String? = nil, prominent: Bool = true, height: CGFloat = V.buttonHeight,
+         tint: Color? = nil, loading: Bool = false, glass: Bool = false, glassTint: Color = V.text,
+         glassInk: Color = V.ground, glassSheen: Bool = false, action: @escaping () -> Void) {
+        self.title = Text(verbatim: String(title)); self.icon = icon; self.prominent = prominent; self.height = height
+        self.tint = tint; self.loading = loading; self.glass = glass; self.glassTint = glassTint
+        self.glassInk = glassInk; self.glassSheen = glassSheen; self.action = action
+    }
+
     var body: some View {
         if glass { glassBody } else { solidBody }
     }
@@ -31,7 +49,7 @@ struct VButton: View {
             HStack(spacing: 10) {
                 if loading { ProgressView().controlSize(.small).tint(glassInk) }
                 else if let icon { PhIcon(name: icon, size: 20) }
-                Text(title).font(V.button)
+                title.font(V.button)
             }
             .foregroundStyle(glassInk)
             .frame(maxWidth: .infinity)
@@ -48,7 +66,7 @@ struct VButton: View {
             HStack(spacing: 10) {
                 if loading { ProgressView().controlSize(.small).tint(tint ?? (prominent ? V.ground : V.text)) }
                 else if let icon { PhIcon(name: icon, size: 20) }
-                Text(title).font(prominent ? V.button : V.body)
+                title.font(prominent ? V.button : V.body)
             }
             .foregroundStyle(tint ?? (prominent ? V.ground : V.text))
             .frame(maxWidth: .infinity)
@@ -91,7 +109,7 @@ struct VCloseButton: View {
 /// A round raised button holding one icon: the time stepper, the sheet actions.
 struct VRoundButton: View {
     let icon: String
-    let label: String
+    let label: LocalizedStringKey
     var size: CGFloat = 56
     let action: () -> Void
     var body: some View {
@@ -110,12 +128,22 @@ struct VRoundButton: View {
 // MARK: - Sheet header
 
 struct VSheetHeader: View {
-    let eyebrow: String
-    let title: String
+    let eyebrow: LocalizedStringKey
+    let title: Text
     var subtitle: String? = nil
     /// A round button beside Close, for the sheet's one extra action (a favourite's star).
     var accessory: AnyView? = nil
     let onClose: () -> Void
+
+    init(eyebrow: LocalizedStringKey, title: LocalizedStringKey, subtitle: String? = nil, accessory: AnyView? = nil, onClose: @escaping () -> Void) {
+        self.eyebrow = eyebrow; self.title = Text(title); self.subtitle = subtitle; self.accessory = accessory; self.onClose = onClose
+    }
+
+    /// A title that is already a finished String (a car name, an address, a localised sentence).
+    @_disfavoredOverload
+    init<S: StringProtocol>(eyebrow: LocalizedStringKey, title: S, subtitle: String? = nil, accessory: AnyView? = nil, onClose: @escaping () -> Void) {
+        self.eyebrow = eyebrow; self.title = Text(verbatim: String(title)); self.subtitle = subtitle; self.accessory = accessory; self.onClose = onClose
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -123,9 +151,9 @@ struct VSheetHeader: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(eyebrow).eyebrowStyle()
-                    Text(title).font(V.title).foregroundStyle(V.text)
+                    title.font(V.title).foregroundStyle(V.text)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let subtitle { Text(subtitle).font(V.label).foregroundStyle(V.textMuted) }
+                    if let subtitle { Text(verbatim: subtitle).font(V.label).foregroundStyle(V.textMuted) }
                 }
                 Spacer(minLength: 8)
                 if let accessory { accessory }
@@ -163,8 +191,8 @@ struct VSwitch: View {
 
 /// A 56 pt raised row with a label on the left and a switch on the right. No helper text.
 struct VSwitchRow: View {
-    let title: String
-    var detail: String? = nil
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey? = nil
     @Binding var isOn: Bool
 
     var body: some View {
@@ -250,10 +278,20 @@ struct RollingText: View {
 /// A settings row you type into: the name on the left, the value on the right, and a tap anywhere
 /// on the row puts the cursor in it.
 struct VTextRow: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var text: String
     var caps = false
     @FocusState private var focused: Bool
+
+    init(title: LocalizedStringKey, text: Binding<String>, caps: Bool = false) {
+        self.title = title; self._text = text; self.caps = caps
+    }
+
+    /// A title that is already a finished String.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, text: Binding<String>, caps: Bool = false) {
+        self.title = LocalizedStringKey(String(title)); self._text = text; self.caps = caps
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -283,8 +321,8 @@ struct VTextRow: View {
 /// A settings row with a short list of choices: the name on the left, the choice and a chevron on
 /// the right, the native menu on tap.
 struct VMenuRow<Value: Hashable>: View {
-    let title: String
-    let options: [(value: Value, label: String)]
+    let title: LocalizedStringKey
+    let options: [(value: Value, label: LocalizedStringKey)]
     @Binding var selection: Value
 
     var body: some View {

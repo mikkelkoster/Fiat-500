@@ -17,7 +17,7 @@ because petrol and hybrid Jeeps work too, for locking and lights.)
 Primary: **Utilities**. Secondary: **Travel** (optional).
 
 ## Price
-$4.99 one-time (Apple sets the matching price in each country). No in-app purchases, no subscription.
+Free download. Subscription "Unlock Klar": Klar Monthly 19 kr and Klar Yearly 149 kr (Apple sets the matching prices elsewhere), 14 days free with everything open. Earlier buyers (paid app or the one-time unlock) keep everything.
 
 ## Age rating
 4+ (answer "None" to every content question).
@@ -103,7 +103,7 @@ lights, the boot, charge now, following trips. Anyone who bought 1.0 or 1.1 has 
 Change the app's price to Free on the day 1.2 goes live (release 1.2 manually), not before.
 
 ## Promotional text (170)
-New: the charge you'll arrive with, right beside the map in CarPlay. Free to try, one payment for the whole family, no subscription. (132)
+New: the charge you'll arrive with, right beside the map in CarPlay. Try everything free for 14 days, no sign-up. Then subscribe monthly or yearly. Bought Klar before? Everything stays yours for good.
 
 ## Description (4000)
 Get in. It's already warm. And you know what you'll arrive with.
@@ -115,8 +115,10 @@ Klar works only with an active remote-services plan from your car brand: My Remo
 
 Klar works with Fiat, Jeep, Alfa Romeo, Maserati, Chrysler, Dodge and Ram cars that have remote services, in Europe, North America and Asia. Not sure if your car is ready? Klar is free to download: sign in and see your own car's battery, range and arrival charge first, or try every feature with the sample car, no account needed.
 
-FREE TO TRY, ONE PAYMENT TO UNLOCK
-The free version shows the battery and range, where the car is, past trips, widgets and alerts, plans trips with the arrival charge, and follows your first trip live in CarPlay. One purchase unlocks climate, schedules, locking, lights and following every trip. No subscription from Klar.
+FREE FOR 14 DAYS, THEN A SUBSCRIPTION
+Try every feature free for 14 days, no sign-up. After that the free version still shows the battery and range, where the car is, past trips, widgets and alerts, and plans trips with the arrival charge. A subscription, monthly or yearly, unlocks climate, schedules, locking, lights and following trips live. Cancel any time in your Apple Account settings.
+
+If you bought Klar before the subscription arrived, everything is already yours for good, with nothing to pay.
 
 One purchase covers the whole family: with Family Sharing, everyone who drives the car can use Klar on their own iPhone at no extra cost. If you bought Klar before, everything is already yours.
 
@@ -174,3 +176,35 @@ Charge on arrival: on the sample car, tap Where to?, pick any place, then Start 
 used only while a trip the user started is under way (the blue indicator shows), to keep the
 distance left and the arrival charge current; it stops on arrival or End trip. "When In Use" is
 enough; Klar never asks for Always.
+
+---
+
+## What's New in 1.2.1
+Sharper arrival estimates and a steadier trip tile.
+
+• Better: the estimate updates when you take a detour, and counts the extra a cold start uses on short trips.
+• Better: the trip stays on until you're actually parked at the destination.
+• Better: the trip tile follows light and dark mode, also in CarPlay, and the climate countdown makes way once you drive off.
+• Fixed: pull to refresh now tells you when the car's servers are slow or down.
+• Fixed: tapping a notification could close the app.
+
+## What's New in 1.2.2 (approved 2026-12-03, except the 'stopped charging' line)
+Clearer about what the car last said, and the charge keeps moving while you charge.
+
+• New: while charging, the battery keeps climbing between the car's reports, worked out from how fast your car is actually charging.
+• New: pull to refresh while plugged in asks the car for fresh battery numbers.
+• New: a clear note when the car hasn't reported for over a day, and why that usually happens.
+• Better: lock or unlock straight away, even when Klar isn't sure how the car was left.
+• Better: while you drive, the lock slider makes way, and the climate stops when a trip starts.
+• Better: the climate countdown is 15 minutes, matching the car.
+• Better: if charging stops short of full while the car is still plugged in, Klar says so instead of calling it charged.
+• Fixed: the boot could show as unlocked while the car was locked.
+
+## What's New in 1.3
+Klar now has a subscription, and every install starts with 14 days free.
+
+New: Try every feature free for 14 days, no sign-up.
+New: Subscribe monthly or yearly to keep climate, schedules, locking, lights and following trips. Cancel any time.
+New: A reminder two days before your free days end.
+
+If you bought Klar before, everything stays yours for good. Nothing to pay, nothing to do.

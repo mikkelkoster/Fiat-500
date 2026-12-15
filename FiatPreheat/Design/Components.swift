@@ -102,8 +102,8 @@ struct CardStack<Content: View>: View {
 /// A heading over a card, with an optional line of help and an action on the right
 /// (design-system.md: "Section header with an action").
 struct CardSection<Content: View, Action: View>: View {
-    let title: String
-    var help: String? = nil
+    let title: LocalizedStringKey
+    var help: LocalizedStringKey? = nil
     @ViewBuilder let action: Action
     @ViewBuilder let content: Content
 
@@ -123,7 +123,7 @@ struct CardSection<Content: View, Action: View>: View {
 }
 
 extension CardSection where Action == EmptyView {
-    init(title: String, help: String? = nil, @ViewBuilder content: () -> Content) {
+    init(title: LocalizedStringKey, help: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
         self.init(title: title, help: help, action: { EmptyView() }, content: content)
     }
 }
@@ -143,7 +143,7 @@ struct RowChevron: View {
 
 /// 44 pt primary / outline buttons. Disabled draws the one disabled look: a flat grey fill with grey text.
 struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var icon: String? = nil
     var outline = false
     var height: CGFloat = 44
@@ -160,7 +160,7 @@ struct PrimaryButton: View {
 }
 
 struct PrimaryButtonLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     var icon: String? = nil
     var outline = false
     var height: CGFloat = 44
@@ -205,7 +205,7 @@ struct PressableStyle: ButtonStyle {
 }
 
 struct SmallButtonLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     var icon: String? = nil
     var color: Color = Ink.foreground
     var primary = false
@@ -227,7 +227,7 @@ struct SmallButtonLabel: View {
 
 /// Small 34 pt button with a 44 pt hit area ("Add", "Settings").
 struct SmallButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var icon: String? = nil
     var color: Color = Ink.foreground
     var primary = false
@@ -247,7 +247,7 @@ struct SmallButton: View {
 /// content, `ControlSize.bar` (44) in a sheet's header. The tap area is 44 pt either way.
 struct IconButton: View {
     let systemImage: String
-    let label: String
+    let label: LocalizedStringKey
     var size: CGFloat = ControlSize.regular
     var prominent = false
     let action: () -> Void
@@ -292,7 +292,7 @@ struct CloseButton: View {
 /// An answer as underlined words rather than a button: a toast's Undo. Body Medium in the ink;
 /// `quiet` is Body in the subtle grey. The tap area is 44 pt.
 struct TextLink: View {
-    let title: String
+    let title: LocalizedStringKey
     var quiet = false
     var color: Color? = nil
     let action: () -> Void
@@ -437,7 +437,7 @@ struct DayPicker: View {
 
 /// A text field on a form: 44 tall, surface fill, hairline edge.
 struct FormTextField: View {
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     @Binding var text: String
     var secure = false
 
@@ -461,7 +461,7 @@ struct FormTextField: View {
 /// A state in words on a light pill: neutral grey; good, caution and bad tinted.
 struct DayTag: View {
     enum Tone { case neutral, good, caution, bad }
-    let text: String
+    let text: LocalizedStringKey
     var tone: Tone = .neutral
 
     var body: some View {
@@ -494,7 +494,7 @@ struct DayTag: View {
 
 /// A sheet's title with the close button centred on the title line, and an optional subtitle.
 struct SheetHeader: View {
-    let title: String
+    let title: LocalizedStringKey
     var subtitle: String = ""
     let onClose: () -> Void
 
@@ -510,7 +510,7 @@ struct SheetHeader: View {
                 CloseButton(action: onClose)
             }
             if !subtitle.isEmpty {
-                Text(subtitle).font(Type.body).foregroundStyle(Ink.muted)
+                Text(verbatim: subtitle).font(Type.body).foregroundStyle(Ink.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -530,12 +530,12 @@ extension VerticalAlignment {
 /// is something to say back, the answer as an underlined link.
 struct Toast: View {
     struct Action {
-        let title: String
+        let title: LocalizedStringKey
         let run: () -> Void
     }
 
-    let title: String
-    var detail: String? = nil
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey? = nil
     var leading: AnyView? = nil
     var action: Action? = nil
 

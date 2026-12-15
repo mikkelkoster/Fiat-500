@@ -104,7 +104,8 @@ struct BatteryWidgetView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(car.carName) · \(car.stateOfCharge.map { "\(Int($0)) %" } ?? "–")").font(.headline)
-                Text("\(car.rangeText) · \(car.isLocked == true ? "locked" : car.isLocked == false ? "unlocked" : "")").font(.caption)
+                let lockText = car.isLocked == true ? String(localized: "locked") : car.isLocked == false ? String(localized: "unlocked") : ""
+                Text("\(car.rangeText) · \(lockText)").font(.caption)
             }
             .widgetURL(VarmeLink.open)
         case .accessoryInline:
@@ -118,7 +119,7 @@ struct BatteryWidgetView: View {
                     if let locked = car.isLocked {
                         HStack(spacing: 4) {
                             WidgetIcon(name: locked ? "lock" : "lock-open", size: 11)
-                            Text(locked ? "Locked" : "Unlocked").font(V.sora(11))
+                            Text(locked ? LocalizedStringKey("Locked") : LocalizedStringKey("Unlocked")).font(V.sora(11))
                         }
                         .foregroundStyle(locked ? V.positive : V.danger)
                     }
@@ -157,8 +158,8 @@ struct PreheatWidgetView: View {
             Circle().fill(heating ? V.climate : V.text).frame(width: 52, height: 52)
                 .overlay(WidgetIcon(name: "wind", size: 26).foregroundStyle(V.ground))
             Spacer()
-            Text(heating ? "On" : "Climate").font(V.sora(16, .semibold)).foregroundStyle(V.text)
-            Text(heating ? car.carName : (car.nextSchedule.map { "Next: \($0)" } ?? car.carName)).font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
+            Text(heating ? LocalizedStringKey("On") : LocalizedStringKey("Climate")).font(V.sora(16, .semibold)).foregroundStyle(V.text)
+            Text(heating ? car.carName : (car.nextSchedule.map { String(localized: "Next: \($0)") } ?? car.carName)).font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
         }
         .varmeWidgetBackground()
         .widgetURL(heating ? VarmeLink.open : VarmeLink.preheat)
@@ -204,7 +205,8 @@ struct CarWidgetView: View {
             .frame(width: 104, height: 104)
             VStack(alignment: .leading, spacing: 8) {
                 Text(car.carName).font(V.sora(17)).foregroundStyle(V.text).lineLimit(1)
-                Text("\(car.rangeText) · \(car.isCharging ? "charging" : car.isPluggedIn ? "plugged in" : car.isLocked == true ? "locked" : "")")
+                let statusText = car.isCharging ? String(localized: "charging") : car.isPluggedIn ? String(localized: "plugged in") : car.isLocked == true ? String(localized: "locked") : ""
+                Text("\(car.rangeText) · \(statusText)")
                     .font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
                 HStack(spacing: 8) {
                     Link(destination: car.isPreheating ? VarmeLink.open : VarmeLink.preheat) {
@@ -231,12 +233,31 @@ struct CarWidgetView: View {
 
 // MARK: - Live Activity
 
+/// The Lock Screen and CarPlay cards: the system's own background and text colours, so each
+/// surface draws them light or dark as it draws its other cards (the phone's setting, CarPlay's
+/// own map-led one). The Dynamic Island is always dark and keeps the app's colours.
+struct CardPalette {
+    let surface: Color?, text: Color, textMuted: Color, positive: Color, amber: Color, danger: Color, accent: Color
+
+    static func of(_ scheme: ColorScheme) -> CardPalette {
+        CardPalette(surface: nil, text: .primary, textMuted: .secondary,
+                    positive: .green, amber: .orange, danger: .red, accent: .primary)
+    }
+
+    func battery(_ soc: Double?) -> Color {
+        guard let soc else { return textMuted }
+        return soc >= 40 ? positive : soc >= 15 ? amber : danger
+    }
+
+    func arrival(_ state: ArrivalActivityAttributes.ContentState) -> Color {
+        state.short ? danger : battery(Double(state.arrival))
+    }
+}
+
 struct PreheatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PreheatActivityAttributes.self) { context in
             LockScreenActivity(context: context)
-                .activityBackgroundTint(V.surface)
-                .activitySystemActionForegroundColor(V.text)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -276,36 +297,40 @@ struct PreheatLiveActivity: Widget {
 }
 
 private struct LockScreenActivity: View {
+    @Environment(\.colorScheme) private var scheme
     let context: ActivityViewContext<PreheatActivityAttributes>
     var body: some View {
+        let p = CardPalette.of(scheme)
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 10) {
-                    Circle().fill(V.climate.opacity(0.18)).frame(width: 32, height: 32)
-                        .overlay(WidgetIcon(name: "wind", size: 18).foregroundStyle(V.climate))
-                    Text("Climate on in \(context.attributes.carName)").font(V.sora(14, .semibold)).foregroundStyle(V.text)
+                    Circle().fill(p.accent.opacity(0.18)).frame(width: 32, height: 32)
+                        .overlay(WidgetIcon(name: "wind", size: 18).foregroundStyle(p.accent))
+                    Text("Climate on in \(context.attributes.carName)").font(V.sora(14, .semibold)).foregroundStyle(p.text)
                 }
                 Spacer()
-                Text(context.attributes.plate).font(V.sora(12)).foregroundStyle(V.textMuted)
+                Text(context.attributes.plate).font(V.sora(12)).foregroundStyle(p.textMuted)
             }
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(timerInterval: Date()...context.state.endDate, countsDown: true)
-                        .font(V.sora(44, .ultraLight)).tracking(-2).foregroundStyle(V.climate).monospacedDigit()
-                    Text([context.state.warmBy.map { "Ready by \($0)" }, context.state.stateOfCharge.map { "\($0) %" }, context.state.rangeText]
+                        .font(V.sora(44, .ultraLight)).tracking(-2).foregroundStyle(p.accent).monospacedDigit()
+                    Text([context.state.warmBy.map { String(localized: "Ready by \($0)") }, context.state.stateOfCharge.map { "\($0) %" }, context.state.rangeText]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(V.sora(13)).foregroundStyle(V.textMuted)
+                        .font(V.sora(13)).foregroundStyle(p.textMuted)
                 }
                 Spacer()
                 Link(destination: VarmeLink.stop) {
-                    Text("Stop").font(V.sora(14, .semibold)).foregroundStyle(V.ground)
-                        .padding(.horizontal, 18).frame(height: 40).background(Capsule().fill(V.text))
+                    Text("Stop").font(V.sora(14, .semibold)).foregroundStyle(Color(uiColor: .systemBackground))
+                        .padding(.horizontal, 18).frame(height: 40).background(Capsule().fill(p.text))
                 }
             }
             ProgressView(timerInterval: Date()...context.state.endDate, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                .tint(V.climate)
+                .tint(p.accent)
         }
         .padding(16)
+        .activityBackgroundTint(p.surface)
+        .activitySystemActionForegroundColor(p.text)
     }
 }
 
@@ -320,8 +345,6 @@ enum ArrivalActivityContent {
     static var configuration: some WidgetConfiguration {
         ActivityConfiguration(for: ArrivalActivityAttributes.self) { context in
             ArrivalActivityView(context: context)
-                .activityBackgroundTint(V.surface)
-                .activitySystemActionForegroundColor(V.text)
                 .widgetURL(VarmeLink.trip)
         } dynamicIsland: { context in
             let state = context.state
@@ -369,27 +392,33 @@ enum ArrivalActivityContent {
     }
 
     static func headline(_ context: ActivityViewContext<ArrivalActivityAttributes>) -> String {
-        context.state.arrived ? "Arrived with" : context.state.short ? "Not enough charge" : "Arrive with about"
+        context.state.arrived ? String(localized: "Arrived with") : context.state.short ? String(localized: "Not enough charge") : String(localized: "Arrive with about")
     }
 
     static func detail(_ context: ActivityViewContext<ArrivalActivityAttributes>) -> String {
         let state = context.state
         if state.arrived { return "\(context.attributes.destination) · \(context.attributes.carName)" }
-        if state.short { return "Charge on the way to \(context.attributes.destination)" }
-        return "\(state.bandText) at \(context.attributes.destination)"
+        if state.short { return String(localized: "Charge on the way to \(context.attributes.destination)") }
+        return String(localized: "\(state.bandText) at \(context.attributes.destination)")
     }
 }
 
 /// The Lock Screen banner, and the small card CarPlay and the Watch show.
 private struct ArrivalActivityView: View {
+    @Environment(\.colorScheme) private var scheme
     let context: ActivityViewContext<ArrivalActivityAttributes>
 
     var body: some View {
-        if #available(iOS 18.0, *) {
-            FamilyAware(context: context)
-        } else {
-            ArrivalBanner(context: context)
+        let p = CardPalette.of(scheme)
+        Group {
+            if #available(iOS 18.0, *) {
+                FamilyAware(context: context)
+            } else {
+                ArrivalBanner(context: context)
+            }
         }
+        .activityBackgroundTint(p.surface)
+        .activitySystemActionForegroundColor(p.text)
     }
 
     @available(iOS 18.0, *)
@@ -403,65 +432,118 @@ private struct ArrivalActivityView: View {
 }
 
 private struct ArrivalBanner: View {
+    @Environment(\.colorScheme) private var scheme
     let context: ActivityViewContext<ArrivalActivityAttributes>
     var body: some View {
         let state = context.state
-        let color = ArrivalActivityContent.arrivalColor(state)
+        let p = CardPalette.of(scheme)
+        let color = p.arrival(state)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 HStack(spacing: 10) {
                     Circle().fill(color.opacity(0.18)).frame(width: 32, height: 32)
                         .overlay(WidgetIcon(name: "navigation-arrow", size: 17).foregroundStyle(color))
-                    Text(state.arrived ? "At \(context.attributes.destination)" : "To \(context.attributes.destination)")
-                        .font(V.sora(14, .semibold)).foregroundStyle(V.text).lineLimit(1)
+                    Text(state.arrived ? String(localized: "At \(context.attributes.destination)") : String(localized: "To \(context.attributes.destination)"))
+                        .font(V.sora(14, .semibold)).foregroundStyle(p.text).lineLimit(1)
                 }
                 Spacer()
-                Text(context.attributes.carName).font(V.sora(12)).foregroundStyle(V.textMuted).lineLimit(1)
+                Text(context.attributes.carName).font(V.sora(12)).foregroundStyle(p.textMuted).lineLimit(1)
             }
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(ArrivalActivityContent.headline(context)).font(V.sora(13)).foregroundStyle(V.textMuted)
+                    Text(ArrivalActivityContent.headline(context)).font(V.sora(13)).foregroundStyle(p.textMuted)
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
                         Text(state.short ? "0" : "\(state.arrival)").font(V.sora(44, .ultraLight)).tracking(-2).foregroundStyle(color)
-                        Text("%").font(V.sora(16)).foregroundStyle(V.textMuted)
+                        Text("%").font(V.sora(16)).foregroundStyle(p.textMuted)
                     }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     if let left = context.attributes.distanceText(state.remainingKm), !state.arrived {
-                        Text(left).font(V.sora(17, .semibold)).foregroundStyle(V.text)
-                        Text("to go").font(V.sora(12)).foregroundStyle(V.textMuted)
+                        Text(left).font(V.sora(17, .semibold)).foregroundStyle(p.text)
+                        Text("to go").font(V.sora(12)).foregroundStyle(p.textMuted)
                     }
                 }
             }
-            Text(state.arrived ? "Klar has stopped following the trip." : state.short ? "Not enough charge to get there. Charge on the way."
-                 : "Between \(state.bandText). Klar updates it as you drive.")
-                .font(V.sora(12)).foregroundStyle(state.short ? V.danger : V.textMuted).lineLimit(1)
+            Text(state.arrived ? String(localized: "Klar has stopped following the trip.") : state.short ? String(localized: "Not enough charge to get there. Charge on the way.")
+                 : String(localized: "Between \(state.bandText). Klar updates it as you drive."))
+                .font(V.sora(12)).foregroundStyle(state.short ? p.danger : p.textMuted).lineLimit(1)
         }
         .padding(16)
     }
 }
 
-/// CarPlay's and the Watch's small card: the number first, big enough to read at a glance.
+/// CarPlay's and the Watch's small card: the number first, big enough to read at a glance. On
+/// CarPlay's wide card the charge sits left and the distance right, so the card is balanced; on
+/// the Watch's narrow one they stack.
 private struct ArrivalSmall: View {
+    @Environment(\.colorScheme) private var scheme
     let context: ActivityViewContext<ArrivalActivityAttributes>
+    private var p: CardPalette { CardPalette.of(scheme) }
+
     var body: some View {
-        let state = context.state
-        let color = ArrivalActivityContent.arrivalColor(state)
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
-                WidgetIcon(name: "navigation-arrow", size: 12).foregroundStyle(color)
-                Text(state.arrived ? "Arrived with" : "Arrive with").font(.system(size: 13, weight: .medium)).foregroundStyle(V.textMuted)
+        ViewThatFits(in: .horizontal) {
+            wide
+            narrow
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+
+    private var state: ArrivalActivityAttributes.ContentState { context.state }
+    private var color: Color { p.arrival(state) }
+    private var left: String? { state.arrived ? nil : context.attributes.distanceText(state.remainingKm) }
+
+    private var label: some View {
+        HStack(spacing: 5) {
+            WidgetIcon(name: "navigation-arrow", size: 12).foregroundStyle(color)
+            Text(state.arrived ? String(localized: "Arrived with") : state.short ? String(localized: "Not enough charge") : String(localized: "Arrive with"))
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(p.textMuted).lineLimit(1)
+        }
+    }
+
+    private func charge(size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(state.short ? "0" : "\(state.arrival)")
+                .font(.system(size: size, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text("%").font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
+        }
+        .foregroundStyle(color).lineLimit(1)
+    }
+
+    private var wide: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                label
+                charge(size: 48)
             }
-            Text(state.short ? "Too little" : "\(state.arrival) %")
-                .font(.system(size: 30, weight: .semibold, design: .rounded)).foregroundStyle(color).monospacedDigit()
-                .minimumScaleFactor(0.6).lineLimit(1)
-            Text([context.attributes.distanceText(state.arrived ? nil : state.remainingKm), context.attributes.destination]
-                    .compactMap { $0 }.joined(separator: " · "))
-                .font(.system(size: 12)).foregroundStyle(V.textMuted).lineLimit(1)
+            .fixedSize()
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                if state.short {
+                    Text("Charge on the way").font(.system(size: 15, weight: .semibold)).foregroundStyle(p.danger)
+                } else if let left {
+                    Text(left).font(.system(size: 22, weight: .semibold, design: .rounded)).foregroundStyle(p.text).monospacedDigit()
+                } else {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(color)
+                }
+                Text(state.arrived ? String(localized: "at \(context.attributes.destination)") : String(localized: "to \(context.attributes.destination)"))
+                    .font(.system(size: 13)).foregroundStyle(p.textMuted)
+            }
+            .lineLimit(1)
+            .frame(minWidth: 90, idealWidth: 110, maxWidth: 220, alignment: .trailing)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var narrow: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            label
+            charge(size: 36).minimumScaleFactor(0.6)
+            Text([left, context.attributes.destination].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 12)).foregroundStyle(p.textMuted).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
     }
 }
 

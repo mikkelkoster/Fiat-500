@@ -58,7 +58,7 @@ struct OnboardingFlow: View {
                 // No car on hand (or App Review): the whole app on a made-up car.
                 VButton(title: "Try with a sample car", prominent: false) { model.startSampleCar() }
                 // How it's paid for, before anyone starts: the full story is on the next step.
-                Text("Free to try · one payment, no subscription · for the whole family")
+                Text("Free to try · 14 days of everything · no sign-up")
                     .font(V.label).foregroundStyle(V.textMuted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
@@ -72,7 +72,7 @@ struct OnboardingFlow: View {
                 .foregroundStyle(V.text)
                 .opacity(0.6)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Works with " + Brand.allCases.map(\.name).joined(separator: ", "))
+                .accessibilityLabel(String(localized: "Works with \(Brand.allCases.map(\.name).joined(separator: ", "))"))
             }
             .padding(.top, 22)
         }
@@ -83,12 +83,12 @@ struct OnboardingFlow: View {
 
     /// The six things the app does, an icon and two or three words each.
     private var features: some View {
-        let items: [(icon: String, title: String)] = [
+        let items: [(icon: String, title: LocalizedStringKey)] = [
             ("battery", "Charge"), ("road", "Range"), ("wind", "Climate"),
             ("lock", "Lock & unlock"), ("map-pin", "Find on map"), ("sun", "Flash lights"),
         ]
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 16) {
-            ForEach(items, id: \.title) { item in
+            ForEach(items, id: \.icon) { item in
                 VStack(spacing: 6) {
                     PhIcon(name: item.icon, size: 22).foregroundStyle(V.text)
                     Text(item.title).font(V.label).foregroundStyle(V.textMuted).lineLimit(1).minimumScaleFactor(0.85)
@@ -124,11 +124,11 @@ struct OnboardingFlow: View {
 
     // MARK: What it costs
 
-    /// Said before signing in: Klar is free to try, one payment unlocks the rest for the whole family,
+    /// Said before signing in: Klar is free to try, the rest is free for 14 days and then a subscription,
     /// and the car brand's own remote subscription is separate.
     private var costStep: some View {
         StepPage(step: 2, eyebrow: "Step 2 of 4", title: "What it costs",
-                 body: "Try Klar with your own car first. Pay once only if you want the rest.") {
+                 body: "Battery and range stay free. Try the rest free for 14 days.") {
             PaymentCard(brand: brand)
         } footer: {
             VButton(title: "Continue") { step = 3 }
@@ -217,10 +217,10 @@ extension OnboardingFlow {
                 Circle().fill(V.raised).frame(width: 36, height: 36)
                     .overlay(PhIcon(name: activitiesOn ? "check" : "lock", size: 18).foregroundStyle(activitiesOn ? V.positive : V.amber))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(activitiesOn ? "Live Activities are on" : "Live Activities are off for Klar").font(V.body).foregroundStyle(V.text)
+                    Text(activitiesOn ? LocalizedStringKey("Live Activities are on") : LocalizedStringKey("Live Activities are off for Klar")).font(V.body).foregroundStyle(V.text)
                     Text(activitiesOn
-                         ? "When iOS asks whether to keep Klar's Live Activities, choose Allow."
-                         : "Turn on Live Activities on Klar's page in Settings, then come back.")
+                         ? LocalizedStringKey("When iOS asks whether to keep Klar's Live Activities, choose Allow.")
+                         : LocalizedStringKey("Turn on Live Activities on Klar's page in Settings, then come back."))
                         .font(V.label).foregroundStyle(V.textMuted).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -278,13 +278,13 @@ private struct LiveActivityPreview: View {
 
 private struct StepPage<Content: View, Footer: View>: View {
     let step: Int
-    let eyebrow: String
-    let title: String
-    let body_: String?
+    let eyebrow: LocalizedStringKey
+    let title: LocalizedStringKey
+    let body_: LocalizedStringKey?
     @ViewBuilder let content: Content
     @ViewBuilder let footer: Footer
 
-    init(step: Int, eyebrow: String, title: String, body: String?, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    init(step: Int, eyebrow: LocalizedStringKey, title: LocalizedStringKey, body: LocalizedStringKey?, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
         self.step = step; self.eyebrow = eyebrow; self.title = title; self.body_ = body
         self.content = content(); self.footer = footer()
     }
@@ -312,7 +312,7 @@ private struct StepPage<Content: View, Footer: View>: View {
 }
 
 struct FormField: View {
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     @Binding var text: String
     var secure = false
     @FocusState private var focused: Bool
@@ -339,10 +339,10 @@ private struct PaymentCard: View {
         VStack(alignment: .leading, spacing: 16) {
             row(icon: "check", color: V.positive, title: "Klar is free to try",
                 detail: "See your own car's battery, range and arrival charge first.")
-            row(icon: "lock-open", color: V.amber, title: "One payment unlocks the rest",
-                detail: "Climate, schedules, locking and trips in CarPlay. No subscription from Klar.")
-            row(icon: "car", color: V.text, title: "One purchase, the whole family",
-                detail: "With Family Sharing, everyone who drives the car can use Klar at no extra cost.")
+            row(icon: "lock-open", color: V.amber, title: "14 days of everything",
+                detail: "Climate, schedules, locking and trips in CarPlay, free for 14 days. Then a subscription, monthly or yearly.")
+            row(icon: "clock", color: V.text, title: "Cancel any time",
+                detail: "Manage or cancel in your Apple Account settings.")
             row(icon: "arrows-clockwise", color: V.textMuted, title: "\(brand.remotePackageName) is \(brand.name)'s subscription",
                 detail: "Needed to control the car remotely. Bought from \(brand.name), not from Klar.")
         }
@@ -353,7 +353,7 @@ private struct PaymentCard: View {
         .padding(.top, 6)
     }
 
-    private func row(icon: String, color: Color, title: String, detail: String) -> some View {
+    private func row(icon: String, color: Color, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
             PhIcon(name: icon, size: 18).foregroundStyle(color).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
@@ -367,8 +367,8 @@ private struct PaymentCard: View {
 
 private struct PackageRow: View {
     let ok: Bool
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     var last = false
     var body: some View {
         HStack(spacing: 12) {

@@ -76,6 +76,9 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(UconnectClient.parseResult("SUCCESS"), .succeeded)
         XCTAssertEqual(UconnectClient.parseResult("failure"), .failed)
         XCTAssertNil(UconnectClient.parseResult("pending"))
+        XCTAssertNil(UconnectClient.parseResult("IN_PROGRESS"))
+        XCTAssertEqual(UconnectClient.parseResult("FAILURE_LOW_BATTERY"), .failed)
+        XCTAssertEqual(UconnectClient.parseResult("NOT_EXECUTED"), .failed)
     }
 }
 

@@ -38,7 +38,7 @@ struct FindCarSheet: View {
                     .onAppear { camera = .region(location.region) }
                 } else {
                     V.raised
-                    Text(model.locationError ?? "Loading the last known position…")
+                    Text(model.locationError ?? String(localized: "Loading the last known position…"))
                         .font(V.body).foregroundStyle(V.textMuted).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, maxHeight: .infinity).padding(V.gutter)
                 }
@@ -46,7 +46,7 @@ struct FindCarSheet: View {
                     HStack(spacing: 6) {
                         if updating { ProgressView().controlSize(.mini).tint(V.text).frame(width: 14, height: 14) }
                         else { PhIcon(name: "arrows-clockwise", size: 14) }
-                        Text(updating ? "Asking the car…" : "Update").font(V.label)
+                        Text(updating ? LocalizedStringKey("Asking the car…") : LocalizedStringKey("Update")).font(V.label)
                     }
                     .foregroundStyle(V.text)
                     .padding(.horizontal, 12).frame(height: 36)
@@ -67,7 +67,7 @@ struct FindCarSheet: View {
                     if let location = model.location { openURL(location.directionsURL) }
                 }
                 .disabled(model.location == nil)
-                VButton(title: flashing ? "Flashing…" : "Flash lights", icon: "sun", prominent: false, loading: flashing) {
+                VButton(title: flashing ? LocalizedStringKey("Flashing…") : LocalizedStringKey("Flash lights"), icon: "sun", prominent: false, loading: flashing) {
                     if Unlock.shared.isUnlocked { Task { await model.perform(model.findCommand) } } else { showUnlock = true }
                 }
                 .disabled(model.isBusy || model.availability(of: model.findCommand) != .available)
@@ -116,9 +116,9 @@ struct FindCarSheet: View {
             } else {
                 parts.append(distance < 1000 ? "\(Int(distance)) m" : String(format: distance < 10_000 ? "%.1f km" : "%.0f km", distance / 1000))
             }
-            if distance < 5000 { parts.append("\(max(1, Int(distance / 80))) min walk") }
+            if distance < 5000 { parts.append(String(localized: "\(max(1, Int(distance / 80))) min walk")) }
         }
-        if let when = location.updatedAt { parts.append("seen \(when.formatted(.relative(presentation: .named)))") }
+        if let when = location.updatedAt { parts.append(String(localized: "seen \(when.formatted(.relative(presentation: .named)))")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

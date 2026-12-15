@@ -24,6 +24,9 @@ final class CarModel {
     /// Whether the car offers a command and whether the account has it switched on.
     enum Availability { case available, needsSubscription, unsupported }
 
+    /// What a car is called until it is named.
+    static let defaultCarName = String(localized: "My car")
+
     private(set) var hasAccount = false
     private(set) var vehicles: [Vehicle] = []
     private(set) var status: VehicleStatus?
@@ -118,7 +121,7 @@ final class CarModel {
     }
 
     /// The 500e stops preconditioning on its own; treat it as running for this long.
-    static let assumedPreheatDuration: TimeInterval = 30 * 60
+    static let assumedPreheatDuration: TimeInterval = CarSnapshot.climateDuration
 
     var isPreheating: Bool {
         guard let lastPreheatStart else { return false }
@@ -199,7 +202,7 @@ final class CarModel {
     /// nickname or model.
     private func loadCarSettings() {
         plate = defaults.string(forKey: carKey(Keys.plate)) ?? ""
-        carName = defaults.string(forKey: carKey(Keys.carName)) ?? vehicle.map { $0.nickname ?? $0.model ?? "My car" } ?? "My car"
+        carName = defaults.string(forKey: carKey(Keys.carName)) ?? vehicle.map { $0.nickname ?? $0.model ?? Self.defaultCarName } ?? Self.defaultCarName
         location = nil
         status = Self.savedStatus(selectedVIN, defaults)
     }
@@ -222,7 +225,7 @@ final class CarModel {
             }
         }
         plate = ""
-        carName = "My car"
+        carName = Self.defaultCarName
         ownerName = defaults.string(forKey: Keys.ownerName)
         useMiles = defaults.bool(forKey: Keys.useMiles)
         onboarded = defaults.bool(forKey: Keys.onboarded)
@@ -233,7 +236,7 @@ final class CarModel {
 
         hasAccount = AccountStore.load() != nil
         plate = defaults.string(forKey: carKey(Keys.plate)) ?? ""
-        carName = defaults.string(forKey: carKey(Keys.carName)) ?? "My car"
+        carName = defaults.string(forKey: carKey(Keys.carName)) ?? Self.defaultCarName
         status = Self.savedStatus(selectedVIN, defaults)
 
         if Demo.isActive { loadSample() }
@@ -306,7 +309,7 @@ final class CarModel {
             selectedVIN = found.first?.vin
         }
         if ownerName == nil, let first = await client.ownerFirstName { ownerName = first }
-        if carName == "My car", let v = vehicle { carName = v.nickname ?? v.model ?? carName }
+        if carName == Self.defaultCarName || carName == "My car", let v = vehicle { carName = v.nickname ?? v.model ?? carName }
         if defaults.object(forKey: Keys.useMiles) == nil, account.region == .northAmerica { useMiles = true }
         await refreshStatus()
     }
@@ -344,6 +347,12 @@ final class CarModel {
     // MARK: Status
 
     func refreshStatus() async {
+        // Its own task: leaving the screen (or locking the phone) mid-read must not cancel it,
+        // or the numbers stay old (seen as "cancelled" in the log at the start of trips).
+        await Task { await self.readStatusNow() }.value
+    }
+
+    private func readStatusNow() async {
         guard hasAccount else { return }
         if Demo.isActive {
             status = Demo.status
@@ -353,26 +362,46 @@ final class CarModel {
         // Fiat can be slow, but not this slow: past 40 s it's stuck, and saying so beats waiting.
         let watchdog = Task { [weak self] in
             try await Task.sleep(for: .seconds(40))
-            self?.statusError = "Fiat didn't answer. Pull down to try again."
+            self?.statusError = String(localized: "Fiat didn't answer. Pull down to try again.")
         }
         defer { watchdog.cancel() }
+        do {
+            do {
+                try await readStatus()
+            } catch UconnectError.requestFailed(403, let body) where body.contains("INVALID_TOKEN") {
+                // Fiat sometimes stops accepting a sign-in before it expires; start over once.
+                Self.statusLog("status 403 INVALID_TOKEN, signing in again")
+                await client.resetSignIn()
+                try await readStatus()
+            }
+            statusError = nil
+        } catch {
+            statusError = error.localizedDescription
+            Self.statusLog("status failed: \(error.localizedDescription.prefix(300))")
+        }
+        publishSnapshot()
+    }
+
+    private func readStatus() async throws {
         do {
             // Fetched every time: the service list changes when a brand subscription starts or ends.
             vehicles = try await client.vehicles()
             defaults.set(try? JSONEncoder().encode(vehicles), forKey: Keys.vehicles)
             if selectedVIN == nil || vehicle == nil { selectedVIN = vehicles.first?.vin }
             guard let vin = selectedVIN else { return }
-            let fresh = try await client.status(vin: vin).withoutGlitchedCharge(previous: status)
+            let fresh = applyingLockOverride(try await client.status(vin: vin).withoutGlitchedCharge(previous: status))
             status = fresh
+            noteChargeReport(fresh)
             defaults.set(try? JSONEncoder().encode(fresh), forKey: "status.\(vin)")
-            statusError = nil
+            TripLearning.carReported(stateOfCharge: fresh.stateOfCharge, isCharging: fresh.isCharging,
+                                     at: fresh.reportedAt ?? fresh.updatedAt)
             learnFullRange()
             CarAlerts.evaluate(fresh, carName: carName, rangeText: rangeText(fresh))
-        } catch {
-            statusError = error.localizedDescription
         }
-        publishSnapshot()
     }
+
+    /// Why reading the car failed, kept on the phone (last 100 lines) so it can be read later.
+    static func statusLog(_ line: String) { KlarLog.add(line) }
 
     /// Above 30 % the projection to a full charge is steady enough to learn from.
     private func learnFullRange() {
@@ -380,6 +409,93 @@ final class CarModel {
         let full = km * 100 / soc
         if full > (bestFullRangeKm ?? 0) { bestFullRangeKm = full }
     }
+
+    /// While charging, the car reports to Fiat only now and then, so its last % stands still for
+    /// a long time. Between reports, Klar works out where it is by now:
+    /// - from this charge's own reports (two or more, a few minutes apart): the speed this car is
+    ///   actually charging at, on this charger, today. The most exact there is without the car.
+    /// - else from Fiat's time-to-full in the last report, assuming full speed to 85 % and half
+    ///   speed after, as a battery slows near full.
+    /// Above 85 % the speed halves in both cases. Held at 99 until the car itself says full;
+    /// nil when there's nothing to go on (Klar doesn't guess the charger) or it says the same
+    /// as the report.
+    func estimatedCharge(at now: Date = Date()) -> Double? {
+        guard let s = status, s.isCharging == true, let soc = s.stateOfCharge, soc < 99 else { return nil }
+        let reported = s.reportedAt ?? s.updatedAt
+        let knee = 85.0
+        // Percent per second, at full speed (below the knee).
+        var rate: Double?
+        if let first = chargeSamples.first, let last = chargeSamples.last,
+           last.date.timeIntervalSince(first.date) >= 5 * 60, last.soc - first.soc >= 1 {
+            let measured = (last.soc - first.soc) / last.date.timeIntervalSince(first.date)
+            // Measured above the knee is already the slow speed.
+            rate = first.soc >= knee ? measured * 2 : measured
+        } else if let minutes = s.minutesToFull, minutes > 0 {
+            let fastPart = max(0, knee - soc), slowPart = 100 - max(soc, knee)
+            rate = (fastPart + 2 * slowPart) / (minutes * 60)
+        }
+        guard let rate, rate > 0 else { return nil }
+        var elapsed = max(0, now.timeIntervalSince(reported))
+        var estimate = soc
+        if estimate < knee {
+            let toKnee = (knee - estimate) / rate
+            let step = min(elapsed, toKnee)
+            estimate += rate * step
+            elapsed -= step
+        }
+        estimate += rate / 2 * elapsed
+        estimate = min(99, estimate)
+        return estimate.rounded(.down) > soc.rounded(.down) ? estimate.rounded(.down) : nil
+    }
+
+    /// This charge's reports from the car: when, and what it said. Cleared when charging stops.
+    private(set) var chargeSamples: [(date: Date, soc: Double)] = []
+
+    private func noteChargeReport(_ report: VehicleStatus) {
+        guard report.isCharging == true, let soc = report.stateOfCharge else { chargeSamples = []; return }
+        let at = report.reportedAt ?? report.updatedAt
+        if let last = chargeSamples.last {
+            guard at > last.date else { return }
+            // Lower than before means a new charge, or a correction: start again from here.
+            if soc < last.soc { chargeSamples = [] }
+        }
+        chargeSamples.append((at, soc))
+        chargeSamples = Array(chargeSamples.suffix(12))
+    }
+
+    /// When Klar itself last locked or unlocked the car and the car confirmed it.
+    private(set) var lockSetAt: Date?
+
+    /// What Klar's own confirmed lock commands set, and when. A report from before that is
+    /// older news: without this, the minute's read put back the car's earlier "boot unlocked"
+    /// right after a confirmed lock (seen 2026-12-03, the boot tile went red again).
+    private var lockOverride: (at: Date, doors: Bool?, boot: Bool?)?
+
+    private func setLocks(doors: Bool? = nil, boot: Bool? = nil) {
+        let keep = lockOverride
+        lockOverride = (Date(), doors ?? keep?.doors, boot ?? keep?.boot)
+    }
+
+    /// Keeps what Klar's own commands set over a report that's older than them.
+    private func applyingLockOverride(_ report: VehicleStatus) -> VehicleStatus {
+        guard let o = lockOverride else { return report }
+        guard (report.reportedAt ?? report.updatedAt) < o.at else { lockOverride = nil; return report }
+        var kept = report
+        if let doors = o.doors { kept.isLocked = doors }
+        if let boot = o.boot { kept.isTrunkLocked = boot }
+        return kept
+    }
+
+    /// Whether the lock shown is how the car is now. A report over half an hour old isn't:
+    /// a key fob or door handle changes the doors without the car telling Fiat.
+    var lockKnown: Bool {
+        if let set = lockSetAt, Date().timeIntervalSince(set) < 30 * 60 { return true }
+        return !isStale
+    }
+
+    // No waking the car on its own when Klar opens: every "where is it" Klar sends makes the
+    // Fiat app post "Vehicle location has been updated", which, unasked, reads like someone
+    // tracking the car (tried and dropped 2026-12-03). The car is asked only on a pull.
 
     /// The car's own report is older than this, so a refresh should wake it.
     var isStale: Bool {
@@ -396,34 +512,62 @@ final class CarModel {
     /// Asks the car itself for fresh numbers, in the background: no message, no busy buttons,
     /// and if the car doesn't answer, the numbers already shown stay.
     func wakeQuietly() async {
-        guard hasAccount, !Demo.isActive, let vin = selectedVIN,
-              availability(of: .deepRefresh) == .available, wakeState != .waking,
-              !wakeRefused(vin) else { return }
+        guard hasAccount, !Demo.isActive, let vin = selectedVIN, wakeState != .waking else { return }
+        // DEEPREFRESH is the command made for this: the car sends fresh battery numbers. Fiat
+        // allows it only while the car is plugged in (403 "Deep refresh not allowed if the
+        // vehicle is not plugged-in", 2022 500e, 2026-12-03). Otherwise ask where the car is:
+        // that wakes it and changes nothing, though on a 500e the battery report it sends can
+        // stay the old one (seen: report 15.16 → 15.16).
+        var commands: [RemoteCommand] = []
+        if availability(of: .deepRefresh) == .available, status?.isPluggedIn != false, !wakeRefused(vin) {
+            commands.append(.deepRefresh)
+        }
+        if availability(of: .locate) == .available { commands.append(.locate) }
+        guard !commands.isEmpty else { return }
         wakeState = .waking
         await client.setAccount(account)
-        do {
-            let id = try await client.send(.deepRefresh, vin: vin)
-            if await client.waitForResult(vin: vin, correlationId: id) == .succeeded {
-                await refreshStatus()
-                wakeState = .idle
-                return
+        let before = status?.reportedAt
+        var why = String(localized: "The car didn't answer")
+        for command in commands {
+            do {
+                let id = try await client.send(command, vin: vin)
+                if await client.waitForResult(vin: vin, correlationId: id) == .succeeded {
+                    await refreshStatus()
+                    // The car's answer can reach Fiat a little after the command reports done.
+                    if status?.reportedAt == before {
+                        try? await Task.sleep(for: .seconds(20))
+                        await refreshStatus()
+                    }
+                    if command == .locate { await loadLocation() }
+                    let after = status?.reportedAt
+                    Self.statusLog("woke with \(command.rawValue): report \(before?.formatted(date: .omitted, time: .shortened) ?? "–") → \(after?.formatted(date: .omitted, time: .shortened) ?? "–")")
+                    wakeState = .idle
+                    return
+                }
+                Self.statusLog("wake \(command.rawValue): no answer from the car")
+                why = String(localized: "The car didn't answer")
+            } catch UconnectError.requestFailed(403, let body) where command == .deepRefresh {
+                Self.statusLog("wake refused 403: \(body.prefix(300))")
+                // Unplugged is for now, not for good: just go on to the next way. Any other
+                // refusal: don't ask with this one on every pull; try it again after a week.
+                if !body.lowercased().contains("plugged") {
+                    defaults.set(Date(), forKey: "wakeRefused.v2.\(vin)")
+                    why = String(localized: "Can't wake this car remotely")
+                }
+            } catch {
+                Self.statusLog("wake \(command.rawValue) failed: \(error.localizedDescription.prefix(300))")
+                why = Self.shortReason(error)
             }
-            wakeState = .failed("The car didn't answer")
-        } catch UconnectError.requestFailed(403, _) {
-            // Fiat won't wake this car on request (seen on a 2022 500e with My Remote). Don't ask
-            // again on every pull; try once more after a week in case that changes.
-            defaults.set(Date(), forKey: "wakeRefused.\(vin)")
-            wakeState = .failed("Can't wake this car remotely")
-        } catch {
-            wakeState = .failed(Self.shortReason(error))
         }
+        wakeState = .failed(why)
         // The note stays a while, then the line goes back to the car's last report.
         try? await Task.sleep(for: .seconds(8))
         if case .failed = wakeState { wakeState = .idle }
     }
 
     private func wakeRefused(_ vin: String) -> Bool {
-        guard let when = defaults.object(forKey: "wakeRefused.\(vin)") as? Date else { return false }
+        // v2: refusals stored before 2026-12-03 were mostly "not plugged in", which isn't for good.
+        guard let when = defaults.object(forKey: "wakeRefused.v2.\(vin)") as? Date else { return false }
         return Date().timeIntervalSince(when) < 7 * 86_400
     }
 
@@ -432,8 +576,8 @@ final class CarModel {
     private(set) var wakeState: WakeState = .idle
 
     private static func shortReason(_ error: Error) -> String {
-        if case UconnectError.requestFailed(let code, _) = error { return "Fiat refused (\(code))" }
-        return "Couldn't reach Fiat"
+        if case UconnectError.requestFailed(let code, _) = error { return String(localized: "Fiat refused (\(code))") }
+        return String(localized: "Couldn't reach Fiat")
     }
 
     // MARK: Cars
@@ -447,6 +591,7 @@ final class CarModel {
     func switchCar(to vin: String) async {
         guard vin != selectedVIN else { return }
         selectedVIN = vin
+        lockOverride = nil; lockSetAt = nil; chargeSamples = []
         if Demo.isActive { status = Demo.status; return }
         await refreshStatus()
         await loadLocation()
@@ -720,7 +865,7 @@ final class CarModel {
             let result = try await writeCarTimerSlots(plan.slots, service: service)
             if result == .failed {
                 schedulesInCar = []
-                carTimerSync = .failed("The car didn't take the timers.")
+                carTimerSync = .failed(String(localized: "The car didn't take the timers."))
             } else {
                 // No answer yet is usually a sleeping car that takes it later. Slots handed back
                 // stay Klar's until the car reports them off, so a missed clear is sent again.
@@ -810,6 +955,8 @@ final class CarModel {
             let wait = Task { [client] in await client.waitForResult(vin: vin, correlationId: correlationId) }
             pendingWait = wait
             let result = await wait.value
+            Self.statusLog("\(command.rawValue) → \(result)")
+            if result == .unknown, command == .preconditionOn { checkPreheatLater(vin: vin, correlationId: correlationId) }
             guard id == commandID else { return .done(command, result, Date()) }
             if result == .failed, command == .preconditionOn { setLastPreheat(nil) }
             if result == .succeeded { await followUp(command) }
@@ -818,6 +965,23 @@ final class CarModel {
             if id == commandID { commandState = .failed(error.localizedDescription) }
         }
         return commandState
+    }
+
+    /// The car didn't answer a climate start within the first wait. Fiat often answers a few
+    /// minutes later (seen 2026-12-05: refused on a low battery, and Fiat's own app got the
+    /// answer), so keep asking for a while; a refusal ends "Climate on" instead of leaving it
+    /// counting down for a climate that never started.
+    private func checkPreheatLater(vin: String, correlationId: String) {
+        let started = lastPreheatStart
+        Task { [client] in
+            let result = await client.waitForResult(vin: vin, correlationId: correlationId, timeout: .seconds(300))
+            Self.statusLog("ROPRECOND late → \(result)")
+            guard result == .failed, self.lastPreheatStart == started, started != nil else { return }
+            self.setLastPreheat(nil)
+            if case .done(.preconditionOn, .unknown, _) = self.commandState {
+                self.commandState = .done(.preconditionOn, .failed, Date())
+            }
+        }
     }
 
     private func recordAccepted(_ command: RemoteCommand) {
@@ -832,15 +996,26 @@ final class CarModel {
     private func followUp(_ command: RemoteCommand) async {
         switch command {
         // Central locking takes the boot with it.
-        case .lock: status?.isLocked = true; status?.isTrunkLocked = true; publishSnapshot()
-        case .trunkLock, .liftgateLock: status?.isTrunkLocked = true
-        case .liftgateUnlock: status?.isTrunkLocked = false
-        case .unlock: status?.isLocked = false; publishSnapshot()
-        case .trunkUnlock: status?.isTrunkLocked = false
+        case .lock: status?.isLocked = true; status?.isTrunkLocked = true; lockSetAt = Date(); setLocks(doors: true, boot: true); publishSnapshot()
+        case .trunkLock, .liftgateLock: status?.isTrunkLocked = true; setLocks(boot: true)
+        case .liftgateUnlock: status?.isTrunkLocked = false; setLocks(boot: false)
+        case .unlock: status?.isLocked = false; lockSetAt = Date(); setLocks(doors: false); publishSnapshot()
+        case .trunkUnlock: status?.isTrunkLocked = false; setLocks(boot: false)
         case .locate: await loadLocation()
         case .deepRefresh, .chargeNow: await refreshStatus()
         default: break
         }
+    }
+
+    /// Driving now (a trip started, or the phone on CarPlay): the car ends remote climate once
+    /// it's switched on, so the countdown and its Live Activity go, without a command that a
+    /// running car may refuse (that left "Climate on" next to the arrival card).
+    func preheatEndedByDriving() {
+        guard isPreheating else { return }
+        Self.statusLog("climate cleared: driving")
+        if case .waitingForCar(.preconditionOn) = commandState { pendingWait?.cancel() }
+        setLastPreheat(nil)
+        if case .done(.preconditionOn, _, _) = commandState { commandState = .idle }
     }
 
     private func setLastPreheat(_ date: Date?) {

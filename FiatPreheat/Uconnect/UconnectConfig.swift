@@ -65,9 +65,9 @@ enum Brand: String, CaseIterable, Codable, Sendable, Identifiable {
         var id: String { rawValue }
         var name: String {
             switch self {
-            case .europe: "Europe"
-            case .northAmerica: "US and Canada"
-            case .asia: "Asia and Pacific"
+            case .europe: String(localized: "Europe")
+            case .northAmerica: String(localized: "US and Canada")
+            case .asia: String(localized: "Asia and Pacific")
             }
         }
 

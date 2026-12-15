@@ -22,6 +22,7 @@ struct WhereToSheet: View {
     @State private var activitiesOn = LiveActivities.areOn
     @State private var showUnlock = false
     @AppStorage("navApp") private var navAppRaw = NavApp.apple.rawValue
+    @Namespace private var navThumb
     @FocusState private var searching: Bool
     private var tracker: TripTracker { .shared }
 
@@ -57,7 +58,7 @@ struct WhereToSheet: View {
         .onChange(of: query) { _, text in search.query = text }
         // Back from Settings: Live Activities may have been switched on.
         .onChange(of: phase) { _, phase in if phase == .active { activitiesOn = LiveActivities.areOn } }
-        .alert(naming.map { favorites.contains($0) } == true ? "Rename favourite" : "Save as favourite",
+        .alert(naming.map { favorites.contains($0) } == true ? LocalizedStringKey("Rename favourite") : LocalizedStringKey("Save as favourite"),
                isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Name", text: $nameDraft)
             // The default action: iOS shows it as the alert's main button, and Return saves.
@@ -67,13 +68,13 @@ struct WhereToSheet: View {
     }
 
     private var title: String {
-        if let destination { return destination.name ?? "Destination" }
+        if let destination { return destination.name ?? String(localized: "Destination") }
         if tracker.isActive, let plan = tracker.plan { return plan.name }
-        return "Where to?"
+        return String(localized: "Where to?")
     }
 
     private var subtitle: String? {
-        if destination == nil, tracker.isActive { return "Under way · \(model.carName)" }
+        if destination == nil, tracker.isActive { return String(localized: "Under way · \(model.carName)") }
         return nil
     }
 
@@ -103,7 +104,7 @@ struct WhereToSheet: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(saved != nil ? "Remove from favourites" : "Save as favourite")
+            .accessibilityLabel(saved != nil ? LocalizedStringKey("Remove from favourites") : LocalizedStringKey("Save as favourite"))
         )
     }
 
@@ -211,7 +212,7 @@ struct WhereToSheet: View {
         .environment(\.defaultMinListRowHeight, 60)
     }
 
-    private func listHeader(_ text: String) -> some View {
+    private func listHeader(_ text: LocalizedStringKey) -> some View {
         Text(text).eyebrowStyle().textCase(nil)
             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 0))
     }
@@ -223,7 +224,7 @@ struct WhereToSheet: View {
                     icon: favorite ? AnyView(Image(systemName: "star.fill").font(.system(size: 15)).foregroundStyle(V.amber)) : AnyView(pinIcon)) {
             choose(place.mapItem)
         }
-        .accessibilityAction(named: favorite ? "Rename" : "Save as favourite") { nameDraft = place.name; naming = place }
+        .accessibilityAction(named: favorite ? LocalizedStringKey("Rename") : LocalizedStringKey("Save as favourite")) { nameDraft = place.name; naming = place }
         .accessibilityAction(named: "Remove") { favorite ? removeFavorite(place) : removeRecent(place) }
     }
 
@@ -264,7 +265,7 @@ struct WhereToSheet: View {
         routing = true
         Task {
             let item = try? await MKLocalSearch(request: MKLocalSearch.Request(completion: completion)).start().mapItems.first
-            if let item { choose(item) } else { routing = false; routeError = "Couldn't find that place." }
+            if let item { choose(item) } else { routing = false; routeError = String(localized: "Couldn't find that place.") }
         }
     }
 
@@ -284,13 +285,13 @@ struct WhereToSheet: View {
             request.transportType = .automobile
             do {
                 route = try await MKDirections(request: request).calculate().routes.first
-                if route == nil { routeError = "Apple Maps has no driving route there." }
+                if route == nil { routeError = String(localized: "Apple Maps has no driving route there.") }
                 // Screenshots and checks: -demoStartTrip YES starts it as if tapped (no maps app opens).
                 if route != nil, Demo.isActive, UserDefaults.standard.bool(forKey: "demoStartTrip") {
                     tracker.start(to: item, route: route, model: model)
                 }
             } catch {
-                routeError = "Apple Maps has no driving route there."
+                routeError = String(localized: "Apple Maps has no driving route there.")
             }
             routing = false
         }
@@ -319,8 +320,10 @@ struct WhereToSheet: View {
               let perPercent = ArrivalEstimate.kmPerPercent(stateOfCharge: soc, rangeKm: model.rangeKm, bestFullRangeKm: model.bestFullRangeKm)
         else { return nil }
         let km = route.distance / 1000
-        let average = route.expectedTravelTime > 0 ? route.distance / route.expectedTravelTime * 3.6 : nil
-        let estimate = ArrivalEstimate.estimate(stateOfCharge: soc, kmPerPercent: perPercent, distanceKm: km, averageKmh: average)
+        let estimate = ArrivalEstimate.estimate(stateOfCharge: soc, kmPerPercent: perPercent, distanceKm: km,
+                                                factor: ArrivalEstimate.routeFactor(route),
+                                                correction: TripLearning.correction * ArrivalEstimate.temperatureFactor(celsius: model.outsideTemperature),
+                                                startCost: ArrivalEstimate.startCost(celsius: model.outsideTemperature))
         return Planned(estimate: estimate, soc: soc, distanceKm: km, time: route.expectedTravelTime, route: route)
     }
 
@@ -339,8 +342,7 @@ struct WhereToSheet: View {
                 if !activitiesOn { activitiesOff }
                 navAppPicker
                 if !Unlock.shared.isUnlocked {
-                    Text(Unlock.shared.freeTripsLeft > 0 ? "Your first trip in CarPlay is free."
-                         : "Following trips live is part of the one-time unlock.")
+                    Text("Following trips live is part of Klar's subscription.")
                         .font(V.label).foregroundStyle(V.textMuted)
                 }
                 VButton(title: "Start trip", icon: "navigation-arrow", glass: true) { start(item) }
@@ -349,8 +351,8 @@ struct WhereToSheet: View {
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 Text(routeError ?? (model.status?.stateOfCharge == nil
-                                    ? "Klar needs the car's battery level first. Pull down on the home screen to refresh."
-                                    : "Klar needs the car's range to work this out."))
+                                    ? String(localized: "Klar needs the car's battery level first. Pull down on the home screen to refresh.")
+                                    : String(localized: "Klar needs the car's range to work this out.")))
                     .font(V.body).foregroundStyle(V.textMuted)
                 Spacer()
                 VButton(title: "Change destination", prominent: false, height: 52) { changeDestination() }
@@ -360,10 +362,11 @@ struct WhereToSheet: View {
 
     private func note(_ estimate: ArrivalEstimate, now: Double) -> String {
         if let short = estimate.kmShort {
-            return "The battery runs out about \(distanceText(short)) before you get there. Charge on the way."
+            return String(localized: "The battery runs out about \(distanceText(short)) before you get there. Charge on the way.")
         }
-        let base = "From \(Int(now)) % now, using the car's own range. Cold, wind, hills and speed change it."
-        return estimate.percent < 10 ? "Tight: under 10 % when you arrive. " + base : base
+        return estimate.percent < 10
+            ? String(localized: "Tight: under 10 % when you arrive. From \(Int(now)) % now, using the car's own range. Cold, wind, hills and speed change it.")
+            : String(localized: "From \(Int(now)) % now, using the car's own range. Cold, wind, hills and speed change it.")
     }
 
     private func distanceText(_ km: Double) -> String {
@@ -398,32 +401,46 @@ struct WhereToSheet: View {
 
     private var navApp: NavApp { NavApp(rawValue: navAppRaw).flatMap { $0.isInstalled ? $0 : nil } ?? .apple }
 
-    /// One button per installed maps app, sharing the width, each with its name set as a wordmark.
+    /// The installed maps apps as one segmented control: a single track, the chosen app on a
+    /// white thumb that slides across, each name set as a wordmark.
     @ViewBuilder private var navAppPicker: some View {
         let apps = NavApp.allCases.filter(\.isInstalled)
         if apps.count > 1 {
-            HStack(spacing: 10) {
+            HStack(spacing: 0) {
                 ForEach(apps) { app in
                     let selected = app == navApp
-                    Button { navAppRaw = app.rawValue; Haptics.select() } label: {
+                    Button {
+                        guard !selected else { return }
+                        Haptics.select()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { navAppRaw = app.rawValue }
+                    } label: {
                         app.wordmark
-                            .foregroundStyle(selected ? V.ground : V.text)
-                            .frame(maxWidth: .infinity).frame(height: 52)
-                            .background(Capsule().fill(selected ? V.text : V.raised))
-                            .overlay(Capsule().strokeBorder(selected ? .clear : V.outline, lineWidth: 1))
+                            .foregroundStyle(selected ? V.ground : V.textMuted)
+                            .frame(maxWidth: .infinity).frame(height: 44)
+                            .background {
+                                if selected {
+                                    Capsule().fill(V.text)
+                                        .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+                                        .matchedGeometryEffect(id: "navThumb", in: navThumb)
+                                }
+                            }
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(PressStyle())
+                    .buttonStyle(.plain)
                     .accessibilityLabel(app.name)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            .padding(4)
+            .background(Capsule().fill(V.raised))
+            .overlay(Capsule().strokeBorder(V.outline.opacity(0.6), lineWidth: 1))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Navigate with")
         }
     }
 
     private func start(_ item: MKMapItem) {
-        guard Unlock.shared.canStartTrip else { showUnlock = true; return }
-        Unlock.shared.tripStarted()
+        guard Unlock.shared.isUnlocked else { showUnlock = true; return }
         Haptics.tap(.medium)
         tracker.start(to: item, route: route, model: model)
         navApp.open(item)
@@ -435,7 +452,7 @@ struct WhereToSheet: View {
     @ViewBuilder private var activeTrip: some View {
         if let estimate = tracker.estimate {
             EstimateCard(estimate: estimate,
-                         caption: tracker.remainingKm.map { "\(distanceText($0)) to go" } ?? "Under way",
+                         caption: tracker.remainingKm.map { String(localized: "\(distanceText($0)) to go") } ?? String(localized: "Under way"),
                          note: note(estimate, now: tracker.plan?.anchorSoc ?? 0))
         }
         if !activitiesOn { activitiesOff }
@@ -466,7 +483,7 @@ private struct EstimateCard: View {
         let color = short ? V.danger : V.batteryColor(estimate.percent)
         let start = estimate.percent + estimate.usedPercent
         VStack(alignment: .leading, spacing: 12) {
-            Text(short ? "Not enough charge" : "Arrive with about").eyebrowStyle()
+            Text(short ? LocalizedStringKey("Not enough charge") : LocalizedStringKey("Arrive with about")).eyebrowStyle()
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(short ? "0" : "\(r.arrival)")
                     .font(V.sora(116, .ultraLight)).tracking(-5).foregroundStyle(color)
@@ -588,7 +605,7 @@ struct SavedPlace: Codable, Equatable, Hashable {
 
     init(_ item: MKMapItem) {
         let c = item.placemark.coordinate
-        self.init(name: item.name ?? "Destination", subtitle: item.placemark.title ?? "", latitude: c.latitude, longitude: c.longitude)
+        self.init(name: item.name ?? String(localized: "Destination"), subtitle: item.placemark.title ?? "", latitude: c.latitude, longitude: c.longitude)
     }
 
     /// Within 75 m counts as the same place, whatever it's called.

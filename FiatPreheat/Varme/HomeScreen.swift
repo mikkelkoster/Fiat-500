@@ -8,6 +8,10 @@ struct HomeScreen: View {
     @State private var toast: ToastItem?
     @State private var pull: CGFloat = 0
     @State private var refreshing = false
+    @State private var staleInfo = false
+    @State private var confirmLowClimate = false
+    /// Ticks while charging, so the estimated % moves on its own.
+    @State private var clock = Date()
     /// When the app last went to the background, to start afresh after a long time away.
     @State private var leftAt: Date?
     /// Which gauge shows, battery or range; kept between launches.
@@ -51,26 +55,45 @@ struct HomeScreen: View {
                     Spacer(minLength: 0)
                     // No picture of the car: the gauge is the hero, with the facts under it.
                     gauges.scaleEffect(scale).frame(height: Self.gaugeHeight * scale)
+                        // A day-old report isn't how the car is now: the numbers step back.
+                        .opacity(reportDays != nil ? 0.45 : 1)
                     VStack(spacing: 2) {
                         factsRow
                         weatherCredit
                     }
                     .padding(.top, 4)
                     Spacer(minLength: 0)
-                    if showsTrip { tripPill.padding(.horizontal, V.gutter) }
+                    if let since = reportDays, !TripTracker.shared.isActive {
+                        // An estimate from a month-old charge would be wrong, so the warning takes its place.
+                        staleCard(since: since).padding(.horizontal, V.gutter)
+                    } else if showsTrip { tripPill.padding(.horizontal, V.gutter) }
                     HStack(spacing: 10) {
-                        if offers(.preconditionOn) { preheatButton }
-                        if canChargeNow { chargeButton.transition(.scale.combined(with: .opacity)) }
+                        // Under way the car's own controls run the cabin; the arrival card has the room.
+                        if offers(.preconditionOn), !driving { preheatButton.transition(.blurReplace) }
+                        if canChargeNow, !driving { chargeButton.transition(.scale.combined(with: .opacity)) }
                     }
                     .animation(.easeOut(duration: 0.25), value: canChargeNow)
+                    .animation(.easeOut(duration: 0.25), value: driving)
+                    .onChange(of: driving, initial: true) { _, now in if now { model.preheatEndedByDriving() } }
                     .padding(.horizontal, V.gutter)
                     actionTiles.padding(.horizontal, V.gutter)
-                    UnlockSlider(locked: model.status?.isLocked ?? true,
-                                 pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
-                                 busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
-                        // The full slide is the confirmation; no question on top of it.
-                        pro { Task { await model.perform(unlock ? .unlock : .lock) } }
+                    Group {
+                        if driving {
+                            // Under way: no locking from the road, and the last report says nothing about now.
+                            DrivingBar().transition(.blurReplace)
+                        } else {
+                            // Not known (Fiat sent no doors): never guess "locked", or locking takes an unlock first.
+                            UnlockSlider(locked: model.lockKnown ? model.status?.isLocked : nil,
+                                         checking: model.wakeState == .waking,
+                                         pending: isRunning(.unlock) ? true : isRunning(.lock) ? false : nil,
+                                         busy: model.isBusy || model.availability(of: .lock) != .available) { unlock in
+                                // The full slide is the confirmation; no question on top of it.
+                                pro { Task { await model.perform(unlock ? .unlock : .lock) } }
+                            }
+                            .transition(.blurReplace)
+                        }
                     }
+                    .animation(.easeOut(duration: 0.3), value: driving)
                     .padding(.horizontal, V.gutter)
                     .padding(.bottom, 8)
                 }
@@ -166,7 +189,7 @@ struct HomeScreen: View {
             updated: updatedText,
             height: Self.heroHeight,
             onSettings: { sheet = .settings },
-            cars: model.vehicles.map { v in (v.vin, v.vin == model.selectedVIN ? model.carName : (model.savedName(for: v) ?? v.nickname ?? v.model ?? "Car")) },
+            cars: model.vehicles.map { v in (v.vin, v.vin == model.selectedVIN ? model.carName : (model.savedName(for: v) ?? v.nickname ?? v.model ?? String(localized: "Car"))) },
             onSwitchCar: { vin in Task { await model.switchCar(to: vin) } },
             drawsLight: false
         )
@@ -184,8 +207,14 @@ struct HomeScreen: View {
         return model.availability(of: .chargeNow) == .available
     }
 
+    /// Driving now: a trip under way, or the phone on the car's audio (CarPlay).
+    private var driving: Bool {
+        if Demo.isActive { return UserDefaults.standard.bool(forKey: "demoDriving") }
+        return TripTracker.shared.isActive || CarAudioRoute.shared.isConnected
+    }
+
     private var updatedText: String {
-        if Demo.isSample { return "Nothing is sent to a car" }
+        if Demo.isSample { return String(localized: "Nothing is sent to a car") }
         return statusText
     }
 
@@ -193,27 +222,84 @@ struct HomeScreen: View {
     /// "Updated", an old one "Car reported", and while the car is being asked, say so.
     private var statusText: String {
         guard let reported = model.status.map({ $0.reportedAt ?? $0.updatedAt }) else {
-            return model.statusError == nil ? "Loading…" : "Couldn't reach the car · pull to retry"
+            return model.statusError == nil ? String(localized: "Loading…") : String(localized: "Couldn't reach the car · pull to retry")
         }
         let clock = reported.formatted(date: .omitted, time: .shortened)
         let calendar = Calendar.current
         let time = calendar.isDateInToday(reported) ? clock
-            : calendar.isDateInYesterday(reported) ? "yesterday \(clock)"
+            : calendar.isDateInYesterday(reported) ? String(localized: "yesterday \(clock)")
             : "\(reported.formatted(.dateTime.day().month(.abbreviated))) \(clock)"
         switch model.wakeState {
-        case .waking: return "Waking the car…"
+        case .waking: return String(localized: "Waking the car…")
         // Said once, short enough to fit beside the plate; then back to the report time.
         case .failed(let why): return why
-        case .idle: return model.isStale ? "Reported \(time)" : "Updated \(time)"
+        case .idle:
+            guard model.isStale else { return String(localized: "Updated \(time)") }
+            if reportDays != nil { return String(localized: "Old numbers · from \(time)") }
+            // Over an hour old: say how old, so old numbers don't pass for now.
+            let age = Date().timeIntervalSince(reported)
+            guard age > 3600, calendar.isDateInToday(reported) else { return String(localized: "Reported \(time)") }
+            let hours = Int(age / 3600)
+            return String(localized: "Last report \(time) · \(hours) hours ago")
         }
+    }
+
+    private static let yesterdayWord = String(localized: "yesterday")
+
+    /// When the car's last report is over a day old, its date ("4 Nov"); otherwise nil.
+    /// A car that stops reporting for that long has usually lost its connection to Fiat
+    /// (most often My Remote running out), and pulling to refresh can't reach it.
+    private var reportDays: String? {
+        guard !Demo.isSample, model.wakeState == .idle,
+              let reported = model.status.map({ $0.reportedAt ?? $0.updatedAt }),
+              Date().timeIntervalSince(reported) > 24 * 3600 else { return nil }
+        let calendar = Calendar.current
+        return calendar.isDateInYesterday(reported) ? Self.yesterdayWord
+            : reported.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private func staleCard(since: String) -> some View {
+        Button { staleInfo = true } label: {
+            HStack(spacing: 12) {
+                PhIcon(name: "clock", size: 20).foregroundStyle(V.amber)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(since == Self.yesterdayWord ? LocalizedStringKey("No report from the car since yesterday") : LocalizedStringKey("No report from the car since \(since)"))
+                        .font(V.sora(15, .semibold)).foregroundStyle(V.text).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("These numbers are old · Why?").font(V.label).foregroundStyle(V.textMuted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                PhIcon(name: "caret-right", size: 16).foregroundStyle(V.textMuted)
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 56)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(V.activeFill(V.amber)))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(V.amber, lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("The car hasn't reported since \(since). The numbers shown are old.")
+        .alert("The car isn't reporting", isPresented: $staleInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Klar shows what the car last sent to Fiat, and your car hasn't sent anything since \(since).\n\nThe usual reason is that the My Remote subscription has run out. Check it in the Fiat app or on your Fiat account.\n\nIf My Remote is active and the Fiat app shows the same old numbers, the car's connection has dropped. Driving the car often brings it back; if not, a Fiat dealer can check it.")
+        }
+    }
+
+    /// Plugged in, not charging, and not full: paused by the charger, a timer or the power
+    /// company, or a limit set in the car. Klar can't tell which, only that it isn't charging.
+    private var pausedCharge: Bool {
+        guard let s = model.status, s.isPluggedIn == true, s.isCharging == false, let soc = s.stateOfCharge else { return false }
+        return soc < 95
     }
 
     /// Battery and range as two gauges you swipe between, free on the page: read-only, so nothing
     /// like the glass buttons below. Both colour by charge; range is measured against the best
     /// full-charge range this car has shown.
     private var gauges: some View {
-        let soc = model.status?.stateOfCharge
         let charging = model.status?.isCharging == true
+        // While charging, where the battery is by now rather than at the car's last report.
+        let estimated = model.estimatedCharge(at: clock)
+        let soc = estimated ?? model.status?.stateOfCharge
         let color = charging ? V.positive : V.batteryColor(soc)
         let range = model.rangeKm.map { model.useMiles ? $0 / 1.609 : $0 }
         let fuel = model.status?.fuelLevel
@@ -225,8 +311,9 @@ struct HomeScreen: View {
             switch pages[index] {
             case .battery:
                 ArcGauge(fraction: (soc ?? 0) / 100, color: color, value: soc, unit: "%",
-                         caption: charging ? "Charging" : "Battery", captionColor: charging ? V.positive : V.textMuted,
-                         captionIcon: charging ? "lightning" : "battery", active: active)
+                         caption: charging ? "Charging" : pausedCharge ? "Not charging" : "Battery",
+                         captionColor: charging ? V.positive : pausedCharge ? V.amber : V.textMuted,
+                         captionIcon: charging ? "lightning" : "battery", active: active, flowing: charging)
             case .fuel:
                 ArcGauge(fraction: (fuel ?? 0) / 100, color: V.batteryColor(fuel), value: fuel, unit: "%",
                          caption: "Fuel", captionColor: V.textMuted, captionIcon: "gas-pump", active: active)
@@ -238,6 +325,12 @@ struct HomeScreen: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: Self.gaugeHeight)
+        .task(id: charging) {
+            while charging, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                clock = Date()
+            }
+        }
         // A soft dark pool behind the gauge, so it reads where it overlaps the car. Drawn larger
         // than the gauge and gone well before its own edge, so it never ends in a line.
         .background {
@@ -263,16 +356,16 @@ struct HomeScreen: View {
         let inside = status?.cabinTemperature
         var facts: [(icon: String, text: String, color: Color, keep: Bool)] = []
         if let c = inside ?? model.outsideTemperature {
-            facts.append(("thermometer", inside != nil ? "Inside \(Self.degrees(c))" : "\(Self.degrees(c)) outside",
+            facts.append(("thermometer", inside != nil ? String(localized: "Inside \(Self.degrees(c))") : String(localized: "\(Self.degrees(c)) outside"),
                           c < 5 ? V.cool : c > 25 ? V.heat : V.textMuted, true))
         }
         if let km = status?.odometerKm {
             let value = model.useMiles ? km / 1.609 : km
             facts.append(("road", "\(value.formatted(.number.precision(.fractionLength(0)))) \(model.useMiles ? "mi" : "km")", V.textMuted, false))
         }
-        if let t = status?.targetTemperature { facts.append(("wind", "Set to \(Self.degrees(t))", V.textMuted, false)) }
+        if let t = status?.targetTemperature { facts.append(("wind", String(localized: "Set to \(Self.degrees(t))"), V.textMuted, false)) }
         if let v = status?.auxBatteryVolts, v < CarAlerts.lowVolts {
-            facts.append(("battery", String(format: "12 V low · %.1f V", v), V.danger, true))
+            facts.append(("battery", String(localized: "12 V low · \(v.formatted(.number.precision(.fractionLength(1)))) V"), V.danger, true))
         }
         func row(_ items: [(icon: String, text: String, color: Color, keep: Bool)]) -> some View {
             HStack(spacing: 18) {
@@ -296,7 +389,18 @@ struct HomeScreen: View {
 
     /// Apple asks for its mark and a link to its legal page wherever its weather shows: Apple's
     /// own mark once the service has sent it, the logo and the word until then.
-    @ViewBuilder private var weatherCredit: some View {
+    /// Always 16 pt tall, shown or not: the weather often arrives after the battery, and the
+    /// credit appearing then used to push the gauge up mid-look.
+    private var weatherCredit: some View {
+        // A real 16 pt box underneath: a frame on an empty view takes no room in a stack.
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 16)
+            .overlay { weatherCreditContent.transition(.opacity) }
+            .animation(.easeOut(duration: 0.3), value: model.showsAppleWeather)
+    }
+
+    @ViewBuilder private var weatherCreditContent: some View {
         if model.showsAppleWeather {
             Link(destination: model.weatherLegalURL) {
                 HStack(spacing: 6) {
@@ -348,11 +452,11 @@ struct HomeScreen: View {
 
     private var gaugeSummary: String {
         var parts: [String] = []
-        if let soc = model.status?.stateOfCharge { parts.append("Battery \(Int(soc)) percent") }
-        if let fuel = model.status?.fuelLevel { parts.append("fuel \(Int(fuel)) percent") }
-        if let km = model.rangeKm { parts.append(model.useMiles ? "range \(Int(km / 1.609)) miles" : "range \(Int(km)) kilometres") }
-        if model.status?.isCharging == true { parts.append("charging, full \(fullBy)") }
-        return parts.isEmpty ? "Battery not loaded yet" : parts.joined(separator: ", ")
+        if let soc = model.status?.stateOfCharge { parts.append(String(localized: "Battery \(Int(soc)) percent")) }
+        if let fuel = model.status?.fuelLevel { parts.append(String(localized: "fuel \(Int(fuel)) percent")) }
+        if let km = model.rangeKm { parts.append(model.useMiles ? String(localized: "range \(Int(km / 1.609)) miles") : String(localized: "range \(Int(km)) kilometres")) }
+        if model.status?.isCharging == true { parts.append(String(localized: "charging, full \(fullBy)")) }
+        return parts.isEmpty ? String(localized: "Battery not loaded yet") : parts.joined(separator: ", ")
     }
 
     /// Fiat's own estimate when it sends one; otherwise a rough guess from the gap to full at 7 kW.
@@ -383,8 +487,27 @@ struct HomeScreen: View {
     private var preheatButton: some View {
         HeatControl(phase: heatPhase, minutesLeft: model.preheatMinutesLeft,
                     canStart: model.availability(of: .preconditionOn) == .available && !model.isBusy,
-                    start: { pro { Task { await model.startPreheat() } } },
+                    start: { pro {
+                        if lowForClimate != nil { confirmLowClimate = true } else { Task { await model.startPreheat() } }
+                    } },
                     stop: { Task { await model.stopPreheat() } })
+        .alert("Battery at \(lowForClimate.map { "\(Int($0))" } ?? "") %", isPresented: $confirmLowClimate) {
+            Button("Try anyway") { Task { await model.startPreheat() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The car usually won't run the climate below \(Int(Self.climateLowSoc)) % unless it's plugged in, to save charge for driving. Plug it in, then start the climate.")
+        }
+    }
+
+    /// The 500e keeps its battery for driving: unplugged under about 20 % it refuses remote
+    /// climate, and only Fiat's own app hears why (seen 2026-12-05 at 17 %).
+    static let climateLowSoc = 20.0
+
+    /// The battery level, when it's low enough that the car will likely refuse the climate.
+    private var lowForClimate: Double? {
+        guard let status = model.status, status.isPluggedIn != true,
+              let soc = status.stateOfCharge, soc < Self.climateLowSoc else { return nil }
+        return soc
     }
 
     /// Stop works as soon as the car has the start command, even before it confirms.
@@ -413,12 +536,12 @@ struct HomeScreen: View {
                     PhIcon(name: "navigation-arrow", size: 18).foregroundStyle(color)
                     Text("To \(plan.name)").font(V.body).foregroundStyle(V.text).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(short ? "Not enough" : "About \(estimate.rounded.arrival) %").font(V.sora(15, .semibold)).foregroundStyle(color)
+                    Text(short ? LocalizedStringKey("Not enough") : LocalizedStringKey("About \(estimate.rounded.arrival) %")).font(V.sora(15, .semibold)).foregroundStyle(color)
                 } else {
                     PhIcon(name: "navigation-arrow", size: 18).foregroundStyle(V.text)
                     Text("Where to?").font(V.body).foregroundStyle(V.text)
                     Spacer(minLength: 8)
-                    Text("Charge on arrival").font(V.label).foregroundStyle(V.textMuted)
+                    Text("See % on arrival").font(V.label).foregroundStyle(V.textMuted)
                 }
             }
             .padding(.horizontal, 18)
@@ -427,7 +550,7 @@ struct HomeScreen: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(tracker.isActive ? "Trip under way" : "Plan a trip: charge on arrival")
+        .accessibilityLabel(tracker.isActive ? LocalizedStringKey("Trip under way") : LocalizedStringKey("Where to? See the battery you'll arrive with"))
     }
 
     private var actionTiles: some View {
@@ -462,7 +585,11 @@ struct HomeScreen: View {
 
     /// Boot: unlocks it, and while it's unlocked says so in red; then a tap locks it again.
     private var bootTile: some View {
-        let unlocked = model.status?.isTrunkLocked == false
+        // A car whose boot locks only with the rest of the car (no lock of its own, like the
+        // 500e) can report the boot "unlocked" with every door locked, while the boot is in fact
+        // locked (seen 2026-12-03: locked to the hand, red in Klar). Locked doors win there.
+        let lockedWithCar = model.bootLockCommand == .lock && model.status?.isLocked == true
+        let unlocked = model.status?.isTrunkLocked == false && !lockedWithCar
         let open = model.bootUnlockCommand
         let locking = isRunning(.trunkLock) || isRunning(.liftgateLock) || (unlocked && isRunning(.lock))
         let state: ActionTile.State = isRunning(open) || locking ? .pending
@@ -471,7 +598,7 @@ struct HomeScreen: View {
                           busyTitle: locking ? "Locking…" : "Unlocking…", state: state) {
             pro { Task { await model.perform(unlocked ? model.bootLockCommand : open) } }
         }
-        .accessibilityLabel(unlocked ? "Boot unlocked. Lock" : "Unlock boot")
+        .accessibilityLabel(unlocked ? LocalizedStringKey("Boot unlocked. Lock") : LocalizedStringKey("Unlock boot"))
     }
 
     private var scheduleTile: some View {
@@ -535,13 +662,20 @@ struct HomeScreen: View {
             _ = await (status, location, minimum)
         }
         let limit = Task { try? await Task.sleep(for: .seconds(25)) }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await work.value }
-            group.addTask { await limit.value }
-            await group.next()
+        let finished = await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await work.value; return true }
+            group.addTask { await limit.value; return false }
+            let first = await group.next() ?? false
             limit.cancel()
+            return first
         }
         refreshing = false
+        // The numbers already on screen stay, so say when they couldn't be updated, and why.
+        if !finished {
+            show(ToastItem(title: String(localized: "Fiat is slow to answer"), detail: String(localized: "The numbers update if it does."), isError: true))
+        } else if let error = model.statusError {
+            show(ToastItem(title: String(localized: "Couldn't update"), detail: error, isError: true))
+        }
         await model.loadWeather()
         // The numbers are only as new as the car's last report; if that's old, ask the car itself.
         // That takes a minute or so, quietly; the numbers update when it answers.
@@ -571,14 +705,17 @@ struct ArcGauge: View {
     /// Nil while there's nothing to show yet: the gauge shows it's loading.
     let value: Double?
     let unit: String
-    let caption: String
+    let caption: LocalizedStringKey
     let captionColor: Color
     /// A small sign before the caption: what the number is.
     var captionIcon: String? = nil
     /// The page on show: it fills and counts up when the app opens and each time it's swiped to.
     var active = true
+    /// Charging: light runs along the arc towards its end, again and again.
+    var flowing = false
 
     @State private var shown: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Fill and count share one spring, so the number lands with the arc.
     private static let fill = Animation.spring(response: 1.1, dampingFraction: 0.86)
@@ -666,6 +803,65 @@ struct ArcGauge: View {
             .rotationEffect(.degrees(135))
             .shadow(color: color.opacity(0.9), radius: 5)
             .shadow(color: color.opacity(0.5), radius: 12)
+        if flowing, !reduceMotion, progress >= 0.99 {
+            // Charge flowing in. A comet of light travels the arc at an even pace, its tail
+            // fading to nothing, and runs on into the knob, which brightens as it arrives; the
+            // whole arc breathes slowly underneath. One cycle, then the next starts unseen.
+            TimelineView(.animation) { context in
+                let period = 2.3
+                let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+                let span = 0.75 * end
+                let tailLength = min(0.16, span * 0.6)
+                // Runs from just before the start to past the knob, so it enters and leaves softly.
+                let head = -0.02 + (span + tailLength + 0.02) * t
+                let visibleHead = min(head, span)
+                let tail = max(0, head - tailLength)
+                // In over the first stretch, out as the tail slides into the knob.
+                let fadeIn = min(1, t / 0.12)
+                let fadeOut = head > span ? max(0, 1 - (head - span) / tailLength) : 1
+                let strength = fadeIn * fadeOut
+                // The knob lights up as the light reaches it, then settles.
+                let arrival = head > span - 0.02 ? max(0, 1 - abs(head - span) / (tailLength * 0.9)) : 0
+                let breathe = 0.5 + 0.5 * sin(2 * .pi * context.date.timeIntervalSinceReferenceDate / (period * 2))
+                ZStack {
+                    Circle().trim(from: 0, to: span)
+                        .stroke(color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                        .blur(radius: 18)
+                        .opacity(0.12 + 0.18 * breathe)
+                    if visibleHead > tail {
+                        let comet = AngularGradient(
+                            stops: [.init(color: .white.opacity(0), location: 0),
+                                    .init(color: .white.opacity(0.35), location: 0.55),
+                                    .init(color: .white, location: 1)],
+                            center: .center,
+                            startAngle: .degrees(tail * 360), endAngle: .degrees(head * 360))
+                        let halo = AngularGradient(
+                            stops: [.init(color: color.opacity(0), location: 0),
+                                    .init(color: color, location: 1)],
+                            center: .center,
+                            startAngle: .degrees(tail * 360), endAngle: .degrees(head * 360))
+                        Circle().trim(from: tail, to: visibleHead)
+                            .stroke(halo, style: StrokeStyle(lineWidth: 20, lineCap: .butt))
+                            .blur(radius: 12)
+                            .opacity(0.9 * strength)
+                        Circle().trim(from: tail, to: visibleHead)
+                            .stroke(comet, style: StrokeStyle(lineWidth: 5, lineCap: .butt))
+                            .blur(radius: 1.2)
+                            .opacity(0.85 * strength)
+                    }
+                }
+                .rotationEffect(.degrees(135))
+                .overlay {
+                    ArcKnob(fraction: end, size: 34)
+                        .fill(color)
+                        .blur(radius: 10)
+                        .opacity(0.9 * arrival)
+                }
+                .blendMode(.plusLighter)
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity.animation(.easeInOut(duration: 0.6)))
+        }
         ArcKnob(fraction: end)
             .fill(V.text)
             .shadow(color: color.opacity(0.8), radius: 6)
@@ -862,6 +1058,8 @@ struct HeatControl: View {
     @State private var pulse = false
 
     private var active: Bool { phase != .idle }
+    /// Working colour: the edge, words, spinner and dot turn green once climate is under way. Stop stays white.
+    private static let on = V.positive
     private static let morph = Animation.spring(duration: 0.55, bounce: 0.12)
 
     var body: some View {
@@ -899,12 +1097,12 @@ struct HeatControl: View {
                 .glassCapsule(tint: V.climate.opacity(0.85))
                 .overlay(GlassSheen())
                 .opacity(active ? 0 : 1)
-            // Working: the dark capsule with an orange edge; a light band drifts through while heating.
+            // Working: the dark capsule with a green edge; a light band drifts through while heating.
             ZStack {
                 Capsule().fill(V.ground)
-                Capsule().fill(V.activeFill(V.climate))
+                Capsule().fill(V.activeFill(Self.on))
                 GeometryReader { g in
-                    LinearGradient(colors: [V.climate.opacity(0), V.climate.opacity(0.07), V.climateLight.opacity(0.12), V.climate.opacity(0.07), V.climate.opacity(0)],
+                    LinearGradient(colors: [Self.on.opacity(0), Self.on.opacity(0.07), Self.on.opacity(0.12), Self.on.opacity(0.07), Self.on.opacity(0)],
                                    startPoint: .leading, endPoint: .trailing)
                         .frame(width: g.size.width * 0.55)
                         .offset(x: sweep ? g.size.width * 1.1 : -g.size.width * 0.6)
@@ -912,7 +1110,7 @@ struct HeatControl: View {
                 }
                 .clipShape(Capsule())
                 .opacity(phase == .running ? 1 : 0)
-                Capsule().strokeBorder(V.climate, lineWidth: 1.5)
+                Capsule().strokeBorder(Self.on, lineWidth: 1.5)
             }
             .opacity(active ? 1 : 0)
             .scaleEffect(active ? 1 : 0.97)
@@ -921,8 +1119,8 @@ struct HeatControl: View {
                 indicator.frame(width: 20, height: 20)
                 label
             }
-            // Dark on the white glass, white on the dark capsule.
-            .foregroundStyle(active ? V.climate : V.ground)
+            // Dark on the white glass, green on the dark capsule.
+            .foregroundStyle(active ? Self.on : V.ground)
             .frame(maxWidth: .infinity, alignment: active ? .leading : .center)
             .padding(.leading, active ? 22 : 0)
             // Room for Stop, so a long line shrinks rather than running under it.
@@ -938,9 +1136,9 @@ struct HeatControl: View {
         case .idle:
             PhIcon(name: "wind", size: 20).transition(.blurReplace.combined(with: .scale(0.6)))
         case .connecting, .starting, .stopping:
-            ProgressView().controlSize(.small).tint(V.climate).transition(.blurReplace.combined(with: .scale(0.6)))
+            ProgressView().controlSize(.small).tint(Self.on).transition(.blurReplace.combined(with: .scale(0.6)))
         case .running:
-            Circle().fill(V.climate).frame(width: 10, height: 10)
+            Circle().fill(Self.on).frame(width: 10, height: 10)
                 .scaleEffect(pulse ? 1.08 : 0.92).opacity(pulse ? 1 : 0.55)
                 .transition(.blurReplace.combined(with: .scale(0.2)))
         }
@@ -993,9 +1191,9 @@ struct ActionTile: View {
     /// `alert`: something left open (the boot unlocked); red, and a tap closes it.
     enum State { case idle, active, alert, pending, unavailable }
     let icon: String
-    let title: String
+    let title: LocalizedStringKey
     /// What it says while the car works on it.
-    var busyTitle: String? = nil
+    var busyTitle: LocalizedStringKey? = nil
     let state: State
     let action: () -> Void
 
@@ -1032,8 +1230,28 @@ struct ActionTile: View {
 /// so where it sits is the car's state. Slide it across to change it; a finished slide holds there
 /// until the car answers. It turns red only once the car has said it's unlocked (never while
 /// sliding or waiting, where red would read as an error), and back to white once it's locked.
+/// In place of the lock slider while driving: locking waits until the car is parked.
+struct DrivingBar: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            PhIcon(name: "navigation-arrow", size: 18).foregroundStyle(V.positive)
+            Text("DRIVING").font(V.eyebrow).tracking(3).foregroundStyle(V.text)
+            Text("· lock when parked").font(V.eyebrow).foregroundStyle(V.textMuted)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 60)
+        .glassCapsule(tint: nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Driving. Lock and unlock when the car is parked")
+    }
+}
+
 struct UnlockSlider: View {
-    let locked: Bool
+    /// The car's lock as last reported; nil when Fiat didn't say. Then the knob rests in the
+    /// middle and slides either way.
+    let locked: Bool?
+    /// Asking the car how it is: the knob in the middle spins.
+    var checking = false
     /// While a command is on its way to the car: true when unlocking, false when locking.
     let pending: Bool?
     let busy: Bool
@@ -1051,12 +1269,13 @@ struct UnlockSlider: View {
         GeometryReader { g in
             let travel = g.size.width - 50 - 10
             // Where the knob rests: by the state it's heading for, else the car's.
-            let unlockedSide = heading ?? pending ?? !locked
-            let rest: CGFloat = unlockedSide ? travel : 0
+            let side: Bool? = heading ?? pending ?? locked.map { !$0 }
+            let unlockedSide = side ?? false
+            let rest: CGFloat = side.map { $0 ? travel : 0 } ?? travel / 2
             let position = min(travel, max(0, rest + drag))
             // How far across the knob is (its icon swaps halfway), and red for the car's real state.
             let along = travel > 0 ? position / travel : 0
-            let red: CGFloat = !locked && pending == nil && heading == nil ? 1 : 0
+            let red: CGFloat = locked == false && pending == nil && heading == nil ? 1 : 0
             let away = travel > 0 ? abs(position - rest) / travel : 0
             ZStack(alignment: .leading) {
                 Color.clear.glassCapsule(tint: nil)
@@ -1066,20 +1285,32 @@ struct UnlockSlider: View {
                 ZStack {
                     if let pending {
                         // Waiting for the car: what it's doing, with a light running through it.
-                        ShimmerText(text: pending ? "UNLOCKING" : "LOCKING", color: V.text)
+                        ShimmerText(text: pending ? LocalizedStringKey("UNLOCKING") : LocalizedStringKey("LOCKING"), color: V.text)
                             .transition(.blurReplace)
-                    } else {
-                        ZStack {
-                            Text("SWIPE TO UNLOCK").foregroundStyle(V.textMuted).opacity(unlockedSide ? 0 : 1)
-                            Text("SWIPE TO LOCK").foregroundStyle(V.danger).opacity(unlockedSide ? 1 : 0)
+                    } else if side == nil {
+                        // Not known: both ways, one on each side of the knob.
+                        HStack(spacing: 0) {
+                            Text("‹ LOCK").frame(maxWidth: .infinity)
+                            Color.clear.frame(width: 60)
+                            Text("UNLOCK ›").frame(maxWidth: .infinity)
                         }
+                        .foregroundStyle(V.textMuted)
+                        .transition(.blurReplace)
+                    } else {
+                        // The state first, then what the slide does.
+                        ZStack {
+                            Text("LOCKED · SWIPE TO UNLOCK").foregroundStyle(V.textMuted).opacity(unlockedSide ? 0 : 1)
+                            Text("UNLOCKED · SWIPE TO LOCK").foregroundStyle(V.danger).opacity(unlockedSide ? 1 : 0)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .transition(.blurReplace)
                     }
                 }
-                .font(V.eyebrow).tracking(3)
+                .font(V.eyebrow).tracking(side == nil ? 3 : 2)
                 // The words sit in the space the knob isn't in.
                 .frame(maxWidth: .infinity)
-                .padding(.leading, unlockedSide ? 0 : 50).padding(.trailing, unlockedSide ? 50 : 0)
+                .padding(.leading, side == false ? 50 : 0).padding(.trailing, side == true ? 50 : 0)
+                .padding(.horizontal, side == nil ? 8 : 0)
                 .opacity(1 - Double(away) * 1.6)
                 ZStack {
                     if pending != nil {
@@ -1087,8 +1318,16 @@ struct UnlockSlider: View {
                             .transition(.blurReplace.combined(with: .scale(0.6)))
                     } else {
                         ZStack {
-                            PhIcon(name: "lock", size: 20).opacity(along < 0.5 ? 1 : 0)
-                            PhIcon(name: "lock-open", size: 20).opacity(along < 0.5 ? 0 : 1)
+                            // Resting in the middle (state not known): it goes either way.
+                            let middle = side == nil && abs(drag) < 12
+                            HStack(spacing: 2) {
+                                PhIcon(name: "caret-right", size: 14).rotationEffect(.degrees(180))
+                                PhIcon(name: "caret-right", size: 14)
+                            }
+                            .opacity(middle && !checking ? 1 : 0)
+                            ProgressView().controlSize(.small).tint(V.ground).opacity(middle && checking ? 1 : 0)
+                            PhIcon(name: "lock", size: 20).opacity(!middle && along < 0.5 ? 1 : 0)
+                            PhIcon(name: "lock-open", size: 20).opacity(!middle && along >= 0.5 ? 1 : 0)
                         }
                         .transition(.blurReplace.combined(with: .scale(0.6)))
                     }
@@ -1109,11 +1348,13 @@ struct UnlockSlider: View {
                     .onEnded { _ in
                         guard heading == nil else { return }
                         let end = min(travel, max(0, rest + drag))
-                        let done = locked ? end >= travel * 0.85 : end <= travel * 0.15
-                        if done {
+                        // Right to unlock, left to lock; from the middle, either.
+                        let unlock: Bool? = locked != false && end >= travel * 0.85 ? true
+                            : locked != true && end <= travel * 0.15 ? false : nil
+                        if let unlock {
                             Haptics.notify(.success)
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { heading = locked; drag = 0 }
-                            onComplete(locked)
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { heading = unlock; drag = 0 }
+                            onComplete(unlock)
                             // If nothing comes of it (the question was cancelled), go back: once
                             // nothing is under way, and still nothing a moment later.
                             Task {
@@ -1137,21 +1378,21 @@ struct UnlockSlider: View {
         .disabled(busy)
         .animation(.spring(duration: 0.45, bounce: 0.1), value: pending)
         // The red fades in once the car confirms it's unlocked, and out once it's locked.
-        .animation(.easeInOut(duration: 0.6), value: !locked && pending == nil && heading == nil)
+        .animation(.easeInOut(duration: 0.6), value: locked == false && pending == nil && heading == nil)
         .onChange(of: holding || pending != nil, initial: true) { _, now in waiting = now }
         .onChange(of: locked) { _, _ in withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { heading = nil } }
         .onChange(of: busy) { _, isBusy in
             if !isBusy { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { heading = nil } }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(locked ? "Locked. Unlock" : "Unlocked. Lock")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onComplete(locked) }
+        .accessibilityLabel(locked.map { $0 ? LocalizedStringKey("Locked") : LocalizedStringKey("Unlocked") } ?? LocalizedStringKey("Lock state unknown"))
+        .accessibilityAction(named: "Lock") { onComplete(false) }
+        .accessibilityAction(named: "Unlock") { onComplete(true) }
     }
 
     /// The label while the car works on it, a soft light running through the letters.
     struct ShimmerText: View {
-        let text: String
+        let text: LocalizedStringKey
         let color: Color
         @State private var run = false
 
@@ -1191,35 +1432,43 @@ struct ToastItem: Equatable {
     /// Below this, unplugged, a refused heat is most likely the car saving its charge for driving.
     static let lowForHeating = 30.0
 
+    init(title: String, detail: String? = nil, isError: Bool = false) {
+        self.title = title; self.detail = detail; self.isError = isError
+    }
+
     init?(_ state: CarModel.CommandState, status: VehicleStatus? = nil) {
         switch state {
         case .idle, .sending, .waitingForCar:
             return nil
         case .failed(let message):
-            title = "Couldn't reach the car"; detail = message; isError = true
+            title = String(localized: "Couldn't reach the car"); detail = message; isError = true
         case .done(.preconditionOn, .failed, _)
             where status?.isPluggedIn != true && (status?.stateOfCharge ?? 100) < Self.lowForHeating:
-            title = "Battery may be too low"; detail = "Plug in and try again."; isError = true
+            title = String(localized: "Battery too low for the climate"); detail = String(localized: "The car saves its charge for driving. Plug in and try again."); isError = true
         case .done(let command, .failed, _):
-            title = "The car didn't accept it"; isError = true
-            detail = command == .preconditionOn ? "Check it's parked with enough charge." : "It may be asleep or out of coverage. Try again in a minute."
+            title = String(localized: "The car didn't accept it"); isError = true
+            detail = command == .preconditionOn ? String(localized: "Fiat may block climate after two starts without a drive. A short drive resets it.") : String(localized: "It may be asleep or out of coverage. Try again in a minute.")
         case .done(let command, .succeeded, _):
-            title = Self.confirmed[command] ?? "Done"
+            title = Self.confirmed[command] ?? String(localized: "Done")
         case .done(let command, .unknown, _):
-            title = Self.sent[command] ?? "Sent"; detail = "The car hasn't confirmed yet."
+            title = Self.sent[command] ?? String(localized: "Sent"); detail = String(localized: "The car hasn't confirmed yet.")
         }
     }
 
     private static let confirmed: [RemoteCommand: String] = [
-        .preconditionOn: "Climate on", .preconditionOff: "Climate off", .lock: "Locked", .unlock: "Unlocked",
-        .lights: "Lights flashed", .trunkUnlock: "Boot unlocked", .trunkLock: "Boot locked",
-        .liftgateUnlock: "Liftgate unlocked", .liftgateLock: "Liftgate locked", .hornLights: "Horn and lights", .chargeNow: "Charging started",
-        .deepRefresh: "Updated from the car", .locate: "Location updated",
+        .preconditionOn: String(localized: "Climate on"), .preconditionOff: String(localized: "Climate off"),
+        .lock: String(localized: "Locked"), .unlock: String(localized: "Unlocked"),
+        .lights: String(localized: "Lights flashed"), .trunkUnlock: String(localized: "Boot unlocked"), .trunkLock: String(localized: "Boot locked"),
+        .liftgateUnlock: String(localized: "Liftgate unlocked"), .liftgateLock: String(localized: "Liftgate locked"),
+        .hornLights: String(localized: "Horn and lights"), .chargeNow: String(localized: "Charging started"),
+        .deepRefresh: String(localized: "Updated from the car"), .locate: String(localized: "Location updated"),
     ]
     private static let sent: [RemoteCommand: String] = [
-        .preconditionOn: "Climate sent", .preconditionOff: "Stop sent", .lock: "Lock sent", .unlock: "Unlock sent",
-        .lights: "Lights sent", .trunkUnlock: "Boot unlock sent", .trunkLock: "Boot lock sent",
-        .liftgateUnlock: "Liftgate unlock sent", .liftgateLock: "Liftgate lock sent", .hornLights: "Horn sent", .chargeNow: "Charge now sent",
-        .deepRefresh: "Update requested", .locate: "Location requested",
+        .preconditionOn: String(localized: "Climate sent"), .preconditionOff: String(localized: "Stop sent"),
+        .lock: String(localized: "Lock sent"), .unlock: String(localized: "Unlock sent"),
+        .lights: String(localized: "Lights sent"), .trunkUnlock: String(localized: "Boot unlock sent"), .trunkLock: String(localized: "Boot lock sent"),
+        .liftgateUnlock: String(localized: "Liftgate unlock sent"), .liftgateLock: String(localized: "Liftgate lock sent"),
+        .hornLights: String(localized: "Horn sent"), .chargeNow: String(localized: "Charge now sent"),
+        .deepRefresh: String(localized: "Update requested"), .locate: String(localized: "Location requested"),
     ]
 }

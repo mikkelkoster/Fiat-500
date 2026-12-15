@@ -25,8 +25,8 @@ struct CarTimer: Identifiable, Equatable {
 
     var title: String {
         switch kind {
-        case .charge: "Charging"
-        case .climate: "Climate"
+        case .charge: String(localized: "Charging")
+        case .climate: String(localized: "Climate")
         case .other(let name): name.capitalized
         }
     }
@@ -47,9 +47,11 @@ enum Weekdays {
 
     static func text(_ weekdays: Set<Int>) -> String {
         switch weekdays {
-        case [2, 3, 4, 5, 6]: return "Mon – Fri"
-        case [1, 7]: return "Weekends"
-        case Set(1...7): return "Every day"
+        case [2, 3, 4, 5, 6]:
+            let symbols = Calendar.current.shortWeekdaySymbols
+            return "\(symbols[1]) – \(symbols[5])"
+        case [1, 7]: return String(localized: "Weekends")
+        case Set(1...7): return String(localized: "Every day")
         default:
             // Runs of three or more days read as a range: "Mon – Sat", "Mon – Wed, Fri".
             let symbols = Calendar.current.shortWeekdaySymbols
@@ -104,7 +106,7 @@ struct CarTimers {
         let type = (item["scheduleType"] as? String ?? "").uppercased()
         let kind: CarTimer.Kind = type.contains("CHARGE") ? .charge
             : (type.contains("CLIMATE") || type.contains("PRECOND") || type.contains("CABIN")) ? .climate
-            : .other(type.isEmpty ? "Timer" : type.lowercased())
+            : .other(type.isEmpty ? String(localized: "Timer") : type.lowercased())
         let days = item["scheduledDays"] as? [String: Any] ?? [:]
         let weekdays = Set(dayKeys.filter { (days[$0.key] as? Bool) == true }.map(\.weekday))
         let on = (item["enableScheduleType"] as? Bool) ?? (item["enabled"] as? Bool) ?? (item["active"] as? Bool) ?? false
@@ -327,15 +329,15 @@ enum CarTimerSlot {
         guard (slot["enableScheduleType"] as? Bool) == true else { return nil }
         let end = slot["endTime"] as? String ?? "--:--"
         let title: String = switch slot["scheduleType"] as? String {
-        case "CLIMATE": "Climate ready by \(end)"
-        case "CHARGE": "Charging \(slot["startTime"] as? String ?? "--:--")–\(end)"
-        default: "Timer until \(end)"
+        case "CLIMATE": String(localized: "Climate ready by \(end)")
+        case "CHARGE": String(localized: "Charging \(slot["startTime"] as? String ?? "--:--")–\(end)")
+        default: String(localized: "Timer until \(end)")
         }
         let on = slot["scheduledDays"] as? [String: Bool] ?? [:]
         let weekdays = Set(days.filter { on[$0.key] == true }.map(\.weekday))
         let repeats = slot["repeatSchedule"] as? Bool ?? true
-        let text = weekdays.isEmpty ? "No days" : Weekdays.text(weekdays)
-        return Info(slot: index, title: title, days: repeats ? text : "Once, \(text)")
+        let text = weekdays.isEmpty ? String(localized: "No days") : Weekdays.text(weekdays)
+        return Info(slot: index, title: title, days: repeats ? text : String(localized: "Once, \(text)"))
     }
 
     /// What the car's slots should hold for these switched-on schedules.
