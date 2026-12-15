@@ -684,9 +684,9 @@ struct HomeScreen: View {
         }
     }
 
-    /// Find car: on the map beside the page when there is one, otherwise in its sheet.
+    /// Find car: on the map beside the page when there is one (Find again puts the map back), otherwise in its sheet.
     private func openFind() {
-        if wideNow { withAnimation(.snappy) { findOnMap = true } } else { sheet = .find }
+        if wideNow { withAnimation(.snappy) { findOnMap.toggle() } } else { sheet = .find }
     }
 
     /// Runs a control that needs Klar unlocked, or offers the unlock instead.
