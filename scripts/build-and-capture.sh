@@ -7,7 +7,6 @@ cd "$(dirname "$0")/.."
 
 DEVICE="${1:-}"
 OUT=screenshots
-BUNDLE=dk.koster.FiatPreheat
 DERIVED=build/DerivedData
 
 if [ -z "$DEVICE" ]; then
@@ -39,6 +38,8 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 xcrun simctl status_bar "$UDID" override --time "7:12" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 xcrun simctl install "$UDID" "$APP"
+# Read the bundle id from the built app, so a renamed bundle can't break the capture.
+BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
 mkdir -p "$OUT"
 
 for appearance in light dark; do
