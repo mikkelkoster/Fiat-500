@@ -6225,6 +6225,28 @@
         }
       }
     },
+    "Sample car": {
+      "localizations": {
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksempelbil"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coche de ejemplo"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto di esempio"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "da": {

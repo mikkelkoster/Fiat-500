@@ -250,7 +250,7 @@ final class CarModel {
         selectedVIN = Demo.vehicle.vin
         // The sample is no particular car; the screenshot demo keeps its 500e.
         plate = Demo.isSample ? "VARME" : "ED 35079"
-        carName = UserDefaults.standard.string(forKey: "demoName") ?? (Demo.isSample ? "Sample car" : "Fiat 500e")
+        carName = UserDefaults.standard.string(forKey: "demoName") ?? (Demo.isSample ? String(localized: "Sample car") : "Fiat 500e")
         status = UserDefaults.standard.bool(forKey: "demoLoading") ? nil : Demo.status
         defaults.set(300.0, forKey: "bestFullRange.\(Demo.vehicle.vin)")
         schedules = Demo.schedules
