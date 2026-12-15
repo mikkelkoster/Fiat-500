@@ -53,7 +53,7 @@ struct UnlockSheet: View {
                     // The two subscriptions are separate: said here, where the price is.
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Klar is an add-on").font(V.body).foregroundStyle(V.text)
-                        Text("You still need your car brand's own plan (My Remote or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights, the boot and trips in CarPlay. Battery, range and location stay free.")
+                        Text("You still need your car brand's own paid plan (My Remote, Connect PLUS on newer Fiats, or Uconnect Services). Klar's subscription unlocks climate, schedules, locking, lights, the boot and trips in CarPlay. Battery, range and location stay free.")
                             .font(V.label).foregroundStyle(V.textMuted).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(16)
